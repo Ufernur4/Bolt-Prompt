@@ -1,12 +1,12 @@
 import { useState, useCallback } from "react";
 import {
   Home, Trophy, User, Settings, Crown, LogIn, LogOut, Menu, X, Star, Zap,
-  ShoppingBag, Sword, BookOpen, BarChart3, Gift,
+  ShoppingBag, Sword, BookOpen, BarChart3, Gift, Users,
 } from "lucide-react";
 import { getUser, logout, type UserData } from "@/stores/userStore";
 import { getOwnedItems, SHOP_ITEMS } from "@/stores/shopStore";
 
-export type Page = "home" | "rankings" | "profile" | "settings" | "shop" | "battlepass" | "stories" | "analytics";
+export type Page = "home" | "rankings" | "profile" | "settings" | "shop" | "battlepass" | "stories" | "analytics" | "party";
 
 interface AppSidebarProps {
   currentPage: Page;
@@ -14,6 +14,7 @@ interface AppSidebarProps {
   user: UserData;
   onShowLogin: () => void;
   onUserChange: () => void;
+  onPremiumClick?: () => void;
 }
 
 const NAV_ITEMS: { id: Page; label: string; icon: React.ReactNode }[] = [
@@ -24,10 +25,11 @@ const NAV_ITEMS: { id: Page; label: string; icon: React.ReactNode }[] = [
   { id: "shop", label: "Shop", icon: <ShoppingBag className="w-5 h-5" /> },
   { id: "battlepass", label: "Battle Pass", icon: <Sword className="w-5 h-5" /> },
   { id: "stories", label: "Stories", icon: <BookOpen className="w-5 h-5" /> },
+  { id: "party", label: "Party Room", icon: <Users className="w-5 h-5" /> },
   { id: "settings", label: "Settings", icon: <Settings className="w-5 h-5" /> },
 ];
 
-export default function AppSidebar({ currentPage, onNavigate, user, onShowLogin, onUserChange }: AppSidebarProps) {
+export default function AppSidebar({ currentPage, onNavigate, user, onShowLogin, onUserChange, onPremiumClick }: AppSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const owned = getOwnedItems();
 
@@ -134,18 +136,26 @@ export default function AppSidebar({ currentPage, onNavigate, user, onShowLogin,
             ))}
 
             <div className="pt-2">
-              <button
-                onClick={() => handleNavigate("settings")}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-yellow-400/70 hover:bg-yellow-500/5 hover:text-yellow-400 border border-transparent"
-              >
-                <Crown className="w-5 h-5" />
-                Premium
-                {user.isPremium && (
+              {user.isPremium ? (
+                <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-yellow-500/5 border border-yellow-500/20 text-yellow-400 animate-premium-glow">
+                  <Crown className="w-5 h-5" />
+                  Premium
                   <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">
                     Active
                   </span>
-                )}
-              </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => { if (onPremiumClick) { onPremiumClick(); setIsOpen(false); } }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors bg-gradient-to-r from-yellow-500/10 to-amber-500/10 text-yellow-400 hover:from-yellow-500/15 hover:to-amber-500/15 border border-yellow-500/20"
+                >
+                  <Crown className="w-5 h-5" />
+                  Go Premium
+                  <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] bg-yellow-500/20 text-yellow-300 font-bold border border-yellow-500/30 animate-nudge">
+                    Upgrade
+                  </span>
+                </button>
+              )}
             </div>
           </nav>
 

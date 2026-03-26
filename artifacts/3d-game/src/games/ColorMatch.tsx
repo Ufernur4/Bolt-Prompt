@@ -133,9 +133,8 @@ export default function ColorMatch({ onBack }: { onBack: () => void }) {
       } else {
         setTimeout(() => { setCards((prev) => prev.map((c) => (c.id === a || c.id === b ? { ...c, flipped: false } : c))); setFlippedIds([]); setLocked(false); }, 1000);
       }
-    },
-    [cards, flippedIds, locked]
-  );
+    }
+  }, [cards, flippedIds, locked]);
 
   const handleRestart = (newGrid?: GridOption) => {
     const g = newGrid || gridOption;

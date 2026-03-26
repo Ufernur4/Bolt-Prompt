@@ -12,6 +12,8 @@ import StoryPlayer from "@/pages/StoryPlayer";
 import Analytics from "@/pages/Analytics";
 import AppSidebar, { type Page } from "@/components/AppSidebar";
 import DailyRewards from "@/components/DailyRewards";
+import PremiumModal from "@/components/PremiumModal";
+import PartyRoom from "@/components/PartyRoom";
 import { initSession, getUser, type UserData } from "@/stores/userStore";
 import { saveGameResult } from "@/stores/gameStore";
 import { addXP, addCoins } from "@/stores/userStore";
@@ -120,6 +122,8 @@ function App() {
   const [currentPage, setCurrentPage] = useState<Page>("home");
   const [showLogin, setShowLogin] = useState(false);
   const [showDailyReward, setShowDailyReward] = useState(false);
+  const [showPremium, setShowPremium] = useState(false);
+  const [showPartyRoom, setShowPartyRoom] = useState(false);
   const [user, setUser] = useState<UserData>(initSession);
   const [layoutKey, setLayoutKey] = useState(0);
   const [activeStory, setActiveStory] = useState<StoryData | null>(null);
@@ -227,10 +231,17 @@ function App() {
       {svgFilters}
       <AppSidebar
         currentPage={currentPage}
-        onNavigate={setCurrentPage}
+        onNavigate={(page) => {
+          if (page === "party") {
+            setShowPartyRoom(true);
+          } else {
+            setCurrentPage(page);
+          }
+        }}
         user={user}
         onShowLogin={() => setShowLogin(true)}
         onUserChange={refreshUser}
+        onPremiumClick={() => setShowPremium(true)}
       />
 
       {currentPage === "home" && (
@@ -260,6 +271,20 @@ function App() {
         <DailyRewards
           onClose={() => setShowDailyReward(false)}
           onUserChange={refreshUser}
+        />
+      )}
+
+      {showPremium && (
+        <PremiumModal
+          onClose={() => setShowPremium(false)}
+          onUserChange={refreshUser}
+        />
+      )}
+
+      {showPartyRoom && (
+        <PartyRoom
+          onClose={() => setShowPartyRoom(false)}
+          onStartGame={(gameId) => { setShowPartyRoom(false); setCurrentGame(gameId); }}
         />
       )}
 

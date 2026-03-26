@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from "react";
 import {
   Grid3X3, Crown, Circle, Palette, Brain, Trophy, Crosshair, Disc,
-  Bomb, Bug, Dice5, Target, Zap, Users, Volume2, VolumeX, Gift,
+  Bomb, Bug, Dice5, Target, Zap, Users, Volume2, VolumeX, Gift, Flame, TrendingUp,
 } from "lucide-react";
 import { getLayoutConfig, getSettings, type LayoutConfig } from "@/stores/settingsStore";
 import { SFX, isMuted, toggleMute } from "@/lib/sounds";
@@ -17,6 +17,14 @@ interface GameInfo {
   color: string;
   category: string;
 }
+
+const HOT_GAMES = ["chess", "connect4", "bowling", "darts"];
+const PLAYER_COUNTS: Record<string, number> = {
+  tictactoe: 342, chess: 1247, checkers: 189, connect4: 876,
+  memory: 234, trivia: 567, bowling: 934, darts: 712,
+  reversi: 156, minesweeper: 423, snake: 678, ludo: 345,
+  dice: 198, roulette: 456,
+};
 
 const GAMES: GameInfo[] = [
   { id: "tictactoe", title: "Tic Tac Toe", icon: <Grid3X3 className="w-6 h-6" />, color: "from-rose-500 to-red-600", category: "Board" },
@@ -45,12 +53,20 @@ interface LobbyProps {
 }
 
 function GameCardDefault({ game, onClick }: { game: GameInfo; onClick: () => void }) {
+  const isHot = HOT_GAMES.includes(game.id);
+  const players = PLAYER_COUNTS[game.id] || 0;
   return (
-    <button onClick={onClick} className="group flex flex-col items-center p-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-95 hover:bg-white/[0.06] hover:border-[#00D9FF]/20 hover:shadow-lg hover:shadow-[#00D9FF]/5">
+    <button onClick={onClick} className="game-card-3d group relative flex flex-col items-center p-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.06] hover:border-[#00D9FF]/20">
+      {isHot && (
+        <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full text-[8px] font-bold text-white animate-hot-badge z-10">HOT</span>
+      )}
       <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${game.color} flex items-center justify-center text-white mb-2 group-hover:scale-110 group-hover:shadow-xl transition-all duration-200 shadow-lg`}>
         {game.icon}
       </div>
       <span className="text-xs font-medium text-white/70 text-center leading-tight group-hover:text-white/90 transition-colors">{game.title}</span>
+      {players > 0 && (
+        <span className="text-[9px] text-white/25 mt-0.5">{players > 999 ? `${(players / 1000).toFixed(1)}k` : players} playing</span>
+      )}
     </button>
   );
 }
@@ -243,16 +259,49 @@ export default function Lobby({ onSelectGame, layoutKey, onShowDailyReward, onUs
         </div>
 
         {!user.isGuest && (
-          <div className="mb-3 p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-white/70">{user.username}</span>
-              <span className="text-xs text-cyan-400">Lv.{user.level}</span>
+          <div className="mb-3 p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-white/70">{user.username}</span>
+                <span className="text-xs text-cyan-400 font-bold">Lv.{user.level}</span>
+                {dailyData.loginStreak >= 3 && (
+                  <span className="flex items-center gap-0.5 text-[10px] text-orange-400 animate-streak-fire font-bold">
+                    <Flame className="w-3 h-3" />{dailyData.loginStreak}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-3 text-xs text-white/40">
+                <span>🪙 {user.coins.toLocaleString()}</span>
+                <span className="flex items-center gap-0.5"><TrendingUp className="w-3 h-3 text-green-400" />{user.xp} XP</span>
+              </div>
             </div>
-            <div className="flex items-center gap-3 text-xs text-white/40">
-              <span>🪙 {user.coins}</span>
-              <span>⚡ {user.xp} XP</span>
+            <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+              <div className="h-full bg-gradient-to-r from-cyan-500 to-purple-500 rounded-full animate-xp-fill" style={{ width: `${Math.min((user.xp % 1000) / 10, 100)}%` }} />
+            </div>
+            <div className="flex justify-between mt-1">
+              <span className="text-[9px] text-white/20">{user.xp % 1000}/1000 XP to next level</span>
+              {user.isPremium && <span className="text-[9px] text-yellow-400 font-bold">⭐ PREMIUM</span>}
             </div>
           </div>
+        )}
+
+        {selectedCategory === "All" && (
+          <button
+            onClick={() => handleGameSelect(GAMES[Math.floor(Date.now() / 86400000) % GAMES.length].id)}
+            className="game-card-3d w-full mb-3 p-3 rounded-2xl bg-gradient-to-r from-purple-500/10 via-cyan-500/10 to-purple-500/10 border border-cyan-500/20 flex items-center gap-3 hover:border-cyan-500/40 transition-all group"
+          >
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#00D9FF] to-[#8b5cf6] flex items-center justify-center text-white shadow-lg shadow-cyan-500/20 group-hover:scale-110 transition-transform">
+              <Zap className="w-6 h-6" />
+            </div>
+            <div className="flex-1 text-left">
+              <div className="text-[10px] text-cyan-400/60 uppercase tracking-wider font-bold">Game of the Day</div>
+              <div className="text-sm font-bold text-white">{GAMES[Math.floor(Date.now() / 86400000) % GAMES.length].title}</div>
+              <div className="text-[10px] text-white/30">Play now for 2x XP bonus!</div>
+            </div>
+            <span className="px-2 py-1 rounded-full text-[10px] font-bold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 animate-nudge">
+              Play →
+            </span>
+          </button>
         )}
 
         <div className={`grid ${layout.gridCols} gap-2.5 mb-4`}>

@@ -175,6 +175,58 @@ canvas {
   animation: card-press 0.2s ease-out;
 }
 
+@keyframes reward-pop {
+  0% { transform: scale(0) rotate(-15deg); opacity: 0; }
+  60% { transform: scale(1.2) rotate(5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes coin-float {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-30px) scale(0.5); opacity: 0; }
+}
+@keyframes hot-badge {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes card-3d-hover {
+  0% { transform: perspective(600px) rotateY(0deg) scale(1); }
+  100% { transform: perspective(600px) rotateY(-3deg) scale(1.02); }
+}
+@keyframes streak-fire {
+  0%, 100% { text-shadow: 0 0 6px rgba(251,146,60,0.6), 0 0 12px rgba(251,146,60,0.3); }
+  50% { text-shadow: 0 0 12px rgba(251,146,60,0.9), 0 0 24px rgba(251,146,60,0.5), 0 0 36px rgba(239,68,68,0.3); }
+}
+@keyframes nudge-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes premium-glow {
+  0%, 100% { box-shadow: 0 0 10px rgba(251,191,36,0.2), 0 0 20px rgba(251,191,36,0.1); }
+  50% { box-shadow: 0 0 20px rgba(251,191,36,0.4), 0 0 40px rgba(251,191,36,0.2); }
+}
+@keyframes xp-fill {
+  0% { width: 0%; }
+}
+.animate-reward-pop { animation: reward-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.animate-coin-float { animation: coin-float 1.2s ease-out forwards; }
+.animate-hot-badge { background: linear-gradient(90deg, #ef4444, #f97316, #ef4444); background-size: 200% 100%; animation: hot-badge 2s ease-in-out infinite; }
+.animate-streak-fire { animation: streak-fire 1s ease-in-out infinite; }
+.animate-nudge { animation: nudge-bounce 1.5s ease-in-out infinite; }
+.animate-premium-glow { animation: premium-glow 2s ease-in-out infinite; }
+.animate-xp-fill { animation: xp-fill 0.8s ease-out forwards; }
+
+.game-card-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.game-card-3d:hover {
+  transform: perspective(600px) rotateY(-3deg) rotateX(2deg) scale(1.03);
+  box-shadow: 0 8px 30px rgba(0,217,255,0.15), 0 0 0 1px rgba(0,217,255,0.1);
+}
+.game-card-3d:active {
+  transform: perspective(600px) scale(0.97);
+}
+
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }

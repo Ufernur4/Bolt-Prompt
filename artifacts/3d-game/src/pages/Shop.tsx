@@ -98,7 +98,7 @@ export default function Shop({ onUserChange }: ShopProps) {
             return (
               <div
                 key={item.id}
-                className={`p-3 rounded-xl border transition-all ${
+                className={`game-card-3d p-3 rounded-xl border transition-all ${
                   isEquipped
                     ? "bg-cyan-500/10 border-cyan-500/30"
                     : itemOwned

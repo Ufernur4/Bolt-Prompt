@@ -37,8 +37,13 @@ export default function DailyRewards({ onClose, onUserChange }: DailyRewardsProp
       >
         <div className="p-4 bg-gradient-to-r from-yellow-500/10 to-amber-500/10 border-b border-white/5 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Gift className="w-5 h-5 text-yellow-400" />
-            <h2 className="text-lg font-bold text-white">Daily Rewards</h2>
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-yellow-500 to-amber-600 flex items-center justify-center animate-premium-glow">
+              <Gift className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-white">Daily Rewards</h2>
+              <p className="text-[10px] text-yellow-400/50">Don't break your streak!</p>
+            </div>
           </div>
           <button onClick={onClose} className="text-white/40 hover:text-white">
             <X className="w-5 h-5" />
@@ -88,8 +93,9 @@ export default function DailyRewards({ onClose, onUserChange }: DailyRewardsProp
           )}
 
           {claimedNow && (
-            <div className="text-center py-3 text-green-400 font-medium text-sm">
-              Reward Claimed! Come back tomorrow!
+            <div className="text-center py-3 animate-reward-pop">
+              <div className="text-green-400 font-bold text-sm mb-1">🎉 Reward Claimed!</div>
+              <div className="text-white/30 text-xs">Come back tomorrow to keep your streak!</div>
             </div>
           )}
 

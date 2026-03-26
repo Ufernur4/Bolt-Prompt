@@ -12,6 +12,9 @@ interface Props {
   onRestart: () => void;
   onBack: () => void;
   extraContent?: React.ReactNode;
+  coinsEarned?: number;
+  xpEarned?: number;
+  streak?: number;
 }
 
 function CountUp({ target, duration = 800 }: { target: number; duration?: number }) {
@@ -43,6 +46,9 @@ export default function GameOverModal({
   onRestart,
   onBack,
   extraContent,
+  coinsEarned = 0,
+  xpEarned = 0,
+  streak = 0,
 }: Props) {
   const [shakeClass, setShakeClass] = useState("");
   const soundPlayed = useRef(false);
@@ -50,13 +56,14 @@ export default function GameOverModal({
   useEffect(() => {
     if (!show) {
       soundPlayed.current = false;
-      return;
+      return undefined;
     }
-    if (soundPlayed.current) return;
+    if (soundPlayed.current) return undefined;
     soundPlayed.current = true;
 
     if (isWin) {
       SFX.win();
+      return undefined;
     } else {
       SFX.lose();
       setShakeClass("animate-shake");
@@ -82,11 +89,32 @@ export default function GameOverModal({
               <CountUp target={score} /> {scoreLabel || "pts"}
             </p>
           )}
+          {(coinsEarned > 0 || xpEarned > 0) && (
+            <div className="flex items-center justify-center gap-4 my-3">
+              {coinsEarned > 0 && (
+                <div className="animate-reward-pop flex items-center gap-1 px-3 py-1.5 rounded-full bg-yellow-500/10 border border-yellow-500/20">
+                  <span className="text-yellow-400 text-sm">🪙</span>
+                  <span className="text-yellow-400 font-bold text-sm">+<CountUp target={coinsEarned} /></span>
+                </div>
+              )}
+              {xpEarned > 0 && (
+                <div className="animate-reward-pop flex items-center gap-1 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20" style={{ animationDelay: "0.15s" }}>
+                  <span className="text-cyan-400 text-sm">⚡</span>
+                  <span className="text-cyan-400 font-bold text-sm">+<CountUp target={xpEarned} /> XP</span>
+                </div>
+              )}
+            </div>
+          )}
+          {streak > 1 && isWin && (
+            <div className="flex items-center justify-center gap-1 mb-2 animate-streak-fire">
+              <span className="text-orange-400 font-bold text-sm">🔥 {streak} Win Streak!</span>
+            </div>
+          )}
           {extraContent}
           <div className="flex gap-3 justify-center mt-5">
             <button
               onClick={onRestart}
-              className="px-6 py-2.5 bg-gradient-to-r from-[#00D9FF] to-[#8b5cf6] hover:brightness-110 rounded-xl text-white font-bold text-sm transition-all active:scale-95 shadow-lg shadow-[#00D9FF]/20"
+              className="px-6 py-2.5 bg-gradient-to-r from-[#00D9FF] to-[#8b5cf6] hover:brightness-110 rounded-xl text-white font-bold text-sm transition-all active:scale-95 shadow-lg shadow-[#00D9FF]/20 animate-nudge"
             >
               Play Again
             </button>
@@ -97,6 +125,9 @@ export default function GameOverModal({
               Lobby
             </button>
           </div>
+          {isWin && (
+            <p className="text-[10px] text-white/20 mt-3">Keep playing to increase your streak bonus!</p>
+          )}
         </div>
       </div>
     </>
