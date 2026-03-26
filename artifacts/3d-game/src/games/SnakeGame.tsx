@@ -10,6 +10,9 @@ const GRID_SIZE = 20;
 
 interface Pos { x: number; z: number; }
 
+type SpeedOption = "slow" | "normal" | "fast";
+const SPEED_VALUES: Record<SpeedOption, number> = { slow: 220, normal: 150, fast: 90 };
+
 function SnakeSegment({ position, isHead, index }: { position: [number, number, number]; isHead: boolean; index: number }) {
   const ref = useRef<THREE.Mesh>(null);
   useFrame((state) => { if (ref.current && isHead) ref.current.position.y = 0.3 + Math.sin(state.clock.elapsedTime * 3) * 0.05; });
@@ -51,7 +54,10 @@ export default function SnakeGame({ onBack }: { onBack: () => void }) {
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [gameKey, setGameKey] = useState(0);
-  const [speed, setSpeed] = useState(150);
+  const [speedOption, setSpeedOption] = useState<SpeedOption>("normal");
+  const [wallWrap, setWallWrap] = useState(false);
+  const [speed, setSpeed] = useState(SPEED_VALUES.normal);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const dirRef = useRef(direction);
   const snakeRef = useRef(snake);
   const foodRef = useRef(food);
@@ -88,10 +94,27 @@ export default function SnakeGame({ onBack }: { onBack: () => void }) {
     if (gameOver) return;
     const interval = setInterval(() => {
       if (gameOverRef.current) return;
-      const s = snakeRef.current; const d = dirRef.current; const f = foodRef.current;
-      const head = { x: s[0].x + d.x, z: s[0].z + d.z };
-      if (head.x < 0 || head.x >= GRID_SIZE || head.z < 0 || head.z >= GRID_SIZE) { SFX.lose(); setGameOver(true); return; }
-      if (s.some((seg) => seg.x === head.x && seg.z === head.z)) { SFX.lose(); setGameOver(true); return; }
+      const s = snakeRef.current;
+      const d = dirRef.current;
+      const f = foodRef.current;
+      let head = { x: s[0].x + d.x, z: s[0].z + d.z };
+
+      if (wallWrap) {
+        head.x = ((head.x % GRID_SIZE) + GRID_SIZE) % GRID_SIZE;
+        head.z = ((head.z % GRID_SIZE) + GRID_SIZE) % GRID_SIZE;
+      } else {
+        if (head.x < 0 || head.x >= GRID_SIZE || head.z < 0 || head.z >= GRID_SIZE) {
+          SFX.lose();
+          setGameOver(true);
+          return;
+        }
+      }
+
+      if (s.some((seg) => seg.x === head.x && seg.z === head.z)) {
+        SFX.lose();
+        setGameOver(true);
+        return;
+      }
       const newSnake = [head, ...s];
       if (head.x === f.x && head.z === f.z) {
         SFX.eat();
@@ -102,24 +125,80 @@ export default function SnakeGame({ onBack }: { onBack: () => void }) {
       setSnake(newSnake);
     }, speed);
     return () => clearInterval(interval);
-  }, [gameOver, speed]);
+  }, [gameOver, speed, wallWrap]);
 
   const handleRestart = () => {
     const initSnake = [{ x: 10, z: 10 }, { x: 9, z: 10 }, { x: 8, z: 10 }];
-    setSnake(initSnake); setFood(randomFood(initSnake)); setDirection({ x: 1, z: 0 }); setScore(0); setGameOver(false); setSpeed(150); setGameKey((k) => k + 1);
+    setSnake(initSnake); setFood(randomFood(initSnake)); setDirection({ x: 1, z: 0 });
+    setScore(0); setGameOver(false); setSpeed(SPEED_VALUES[speedOption]); setGameKey((k) => k + 1);
   };
 
   return (
     <div className="w-full h-screen relative bg-[#050210]">
       <div className="absolute top-4 left-4 z-10 flex gap-3">
         <button onClick={onBack} className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white hover:bg-white/20 transition-colors text-sm font-medium active:scale-95">Back</button>
+        <button onClick={() => setSettingsOpen(true)} className="px-2 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white hover:bg-white/20 transition-colors text-sm font-medium active:scale-95">⚙️</button>
         <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-[#00D9FF] text-sm font-medium">Score: {score}</div>
         <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white text-sm font-medium">Length: {snake.length}</div>
       </div>
-      {!isTouch && <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white/60 text-xs">WASD or Arrow Keys to steer</div>}
-      <GameOverModal show={gameOver} title="Game Over!" isWin={score >= 100} score={score} onRestart={handleRestart} onBack={onBack} />
-      <TouchOverlay show={isTouch && !gameOver}><div /><DPad onDirection={handleDPad} /></TouchOverlay>
-      <Canvas key={gameKey} shadows camera={{ position: [10, 12, 18], fov: 50 }}><Scene snake={snake} food={food} /></Canvas>
+
+      {!isTouch && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white/60 text-xs">
+          WASD or Arrow Keys to steer{wallWrap ? " · Wall Wrap ON" : ""}
+        </div>
+      )}
+
+      <GameOverModal 
+        show={gameOver} 
+        title="Game Over!" 
+        isWin={score >= 100} 
+        score={score} 
+        onRestart={handleRestart} 
+        onBack={onBack} 
+      />
+
+      {settingsOpen && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSettingsOpen(false)}>
+          <div className="p-5 bg-[#050210]/95 backdrop-blur-xl rounded-2xl border border-white/10 mx-4 min-w-[280px]" onClick={e => e.stopPropagation()}>
+            <h3 className="text-white font-bold text-lg mb-4">Snake Settings</h3>
+            <div className="mb-4">
+              <label className="text-white/60 text-xs mb-2 block">Speed</label>
+              <div className="flex gap-2">
+                {(["slow", "normal", "fast"] as SpeedOption[]).map(s => (
+                  <button key={s} onClick={() => { setSpeedOption(s); setSpeed(SPEED_VALUES[s]); }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex-1 ${
+                      speedOption === s ? "bg-[#00D9FF] text-[#050210]" : "bg-white/10 text-white/60 hover:bg-white/20"
+                    }`}>
+                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mb-4">
+              <label className="text-white/60 text-xs mb-2 block">Wall Wrap</label>
+              <button onClick={() => setWallWrap(!wallWrap)}
+                className={`w-full px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  wallWrap ? "bg-emerald-600 text-white" : "bg-white/10 text-white/60"
+                }`}>
+                {wallWrap ? "ON — Snake wraps through walls" : "OFF — Walls are deadly"}
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => { handleRestart(); setSettingsOpen(false); }} className="flex-1 px-4 py-2 bg-[#00D9FF] rounded-lg text-[#050210] text-sm font-medium transition-transform active:scale-95">New Game</button>
+              <button onClick={() => setSettingsOpen(false)} className="px-4 py-2 bg-white/10 rounded-lg text-white text-sm font-medium transition-transform active:scale-95">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <TouchOverlay show={isTouch && !gameOver}>
+        <div />
+        <DPad onDirection={handleDPad} />
+      </TouchOverlay>
+
+      <Canvas key={gameKey} shadows camera={{ position: [10, 12, 18], fov: 50 }}>
+        <Scene snake={snake} food={food} />
+      </Canvas>
     </div>
   );
 }

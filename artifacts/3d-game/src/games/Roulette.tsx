@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { SFX } from "@/lib/sounds";
 import GameOverModal from "@/components/GameOverModal";
 
@@ -37,6 +37,10 @@ export default function Roulette({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState("Place your bets!");
   const [history, setHistory] = useState<number[]>([]);
   const [wheelAngle, setWheelAngle] = useState(0);
+  const [ballAngle, setBallAngle] = useState(0);
+  const [showResult, setShowResult] = useState(false);
+  const spinStartTime = useRef(0);
+  const animFrame = useRef(0);
 
   const totalBet = bets.reduce((s, b) => s + b.amount, 0);
 
@@ -56,20 +60,55 @@ export default function Roulette({ onBack }: { onBack: () => void }) {
     setSpinning(true);
     setCoins(c => c - totalBet);
     setMessage("Spinning...");
+    setShowResult(false);
+
     const num = Math.floor(Math.random() * 37);
-    const targetAngle = wheelAngle + 1440 + (num / 37) * 360;
-    setWheelAngle(targetAngle);
-    setTimeout(() => {
-      SFX.hit();
-      setResult(num);
-      setHistory(h => [num, ...h.slice(0, 9)]);
-      let winnings = 0;
-      for (const bet of bets) { if (isWinningBet(bet.type, num)) winnings += bet.amount * getPayoutMultiplier(bet.type); }
-      if (winnings > 0) { SFX.coinWin(); setCoins(c => c + winnings); setMessage(`${num} ${isRed(num) ? "Red" : num === 0 ? "Green" : "Black"} — You win ${winnings}!`); }
-      else { SFX.coinLose(); setMessage(`${num} ${isRed(num) ? "Red" : num === 0 ? "Green" : "Black"} — No win`); }
-      setSpinning(false); setBets([]);
-    }, 2500);
+    const targetAngle = wheelAngle + 2160 + (num / 37) * 360 + Math.random() * 60;
+    const ballTarget = -(targetAngle * 1.3 + 500);
+
+    spinStartTime.current = Date.now();
+    const duration = 4000;
+
+    const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
+
+    const animate = () => {
+      const elapsed = Date.now() - spinStartTime.current;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = easeOutQuart(progress);
+
+      setWheelAngle(wheelAngle + (targetAngle - wheelAngle) * eased);
+      setBallAngle(ballTarget * eased);
+
+      if (progress < 1) {
+        animFrame.current = requestAnimationFrame(animate);
+      } else {
+        SFX.hit();
+        setResult(num);
+        setShowResult(true);
+        setHistory(h => [num, ...h.slice(0, 9)]);
+        let winnings = 0;
+        for (const bet of bets) {
+          if (isWinningBet(bet.type, num)) winnings += bet.amount * getPayoutMultiplier(bet.type);
+        }
+        if (winnings > 0) {
+          SFX.coinWin();
+          setCoins(c => c + winnings);
+          setMessage(`${num} ${isRed(num) ? "Red" : num === 0 ? "Green" : "Black"} — You win ${winnings}!`);
+        } else {
+          SFX.coinLose();
+          setMessage(`${num} ${isRed(num) ? "Red" : num === 0 ? "Green" : "Black"} — No win`);
+        }
+        setSpinning(false);
+        setBets([]);
+      }
+    };
+
+    animFrame.current = requestAnimationFrame(animate);
   }, [spinning, bets, totalBet, wheelAngle]);
+
+  useEffect(() => {
+    return () => { if (animFrame.current) cancelAnimationFrame(animFrame.current); };
+  }, []);
 
   const clearBets = () => { if (!spinning) { SFX.tap(); setBets([]); } };
   const gameOver = coins <= 0 && !spinning && bets.length === 0;
@@ -88,25 +127,45 @@ export default function Roulette({ onBack }: { onBack: () => void }) {
       </div>
       <div className="flex-1 flex flex-col items-center px-3 overflow-auto">
         <div className="relative w-48 h-48 mb-3">
-          <div className="w-full h-full rounded-full border-4 border-amber-500/30 transition-transform"
+          <div
+            className="w-full h-full rounded-full border-4 border-amber-500/30"
             style={{
-              background: `conic-gradient(${Array.from({ length: 37 }, (_, i) => { const color = i === 0 ? "#16a34a" : isRed(i) ? "#dc2626" : "#1e1b4b"; return `${color} ${(i / 37) * 100}% ${((i + 1) / 37) * 100}%`; }).join(", ")})`,
-              transform: `rotate(${wheelAngle}deg)`, transitionDuration: spinning ? "2.5s" : "0s", transitionTimingFunction: "cubic-bezier(0.17, 0.67, 0.12, 0.99)",
+              background: `conic-gradient(${Array.from({ length: 37 }, (_, i) => {
+                const color = i === 0 ? "#16a34a" : isRed(i) ? "#dc2626" : "#1e1b4b";
+                return `${color} ${(i / 37) * 100}% ${((i + 1) / 37) * 100}%`;
+              }).join(", ")})`,
+              transform: `rotate(${wheelAngle}deg)`,
+            }}
+          />
+          <div
+            className="absolute w-3 h-3 rounded-full bg-white shadow-lg shadow-white/50"
+            style={{
+              top: "50%",
+              left: "50%",
+              transform: `rotate(${ballAngle}deg) translateY(-80px) translate(-50%, -50%)`,
+              transition: spinning ? "none" : "transform 0.3s ease-out",
             }}
           />
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="w-16 h-16 rounded-full bg-[#050210] border-2 border-white/20 flex items-center justify-center">
-              <span className="text-lg font-bold text-white">{result !== null ? result : "?"}</span>
+            <div className={`w-16 h-16 rounded-full bg-[#050210] border-2 border-white/20 flex items-center justify-center transition-all duration-500 ${showResult ? "scale-110" : ""}`}>
+              <span className={`text-lg font-bold transition-all duration-300 ${
+                showResult ? (result === 0 ? "text-green-400" : isRed(result!) ? "text-red-400" : "text-blue-400") : "text-white"
+              }`}>{result !== null ? result : "?"}</span>
             </div>
           </div>
           <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1 w-3 h-5 bg-white clip-triangle" />
         </div>
         {history.length > 0 && (
           <div className="flex gap-1 mb-3 flex-wrap justify-center">
-            {history.map((n, i) => (<span key={i} className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center ${n === 0 ? "bg-green-600" : isRed(n) ? "bg-red-600" : "bg-indigo-900"} text-white`}>{n}</span>))}
+            {history.map((n, i) => (
+              <span key={i} className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center transition-all duration-300 ${
+                i === 0 ? "scale-110 ring-2 ring-white/30" : ""
+              } ${n === 0 ? "bg-green-600" : isRed(n) ? "bg-red-600" : "bg-indigo-900"} text-white`}>{n}</span>
+            ))}
           </div>
         )}
-        <p className="text-white/60 text-xs mb-3 text-center">{message}</p>
+
+        <p className={`text-xs mb-3 text-center transition-all duration-300 ${showResult ? "text-white font-medium" : "text-white/60"}`}>{message}</p>
         <div className="flex gap-2 mb-3">
           {[5, 10, 25, 50, 100].map(amt => (
             <button key={amt} onClick={() => { SFX.tap(); setBetAmount(amt); }}
@@ -134,11 +193,11 @@ export default function Roulette({ onBack }: { onBack: () => void }) {
         </div>
         <div className="flex gap-2 mb-6">
           <button onClick={spin} disabled={spinning || bets.length === 0}
-            className="px-6 py-2 bg-amber-600 hover:bg-amber-500 disabled:bg-white/10 disabled:text-white/30 rounded-xl text-white font-bold text-sm active:scale-95 transition-all"
-          >{spinning ? "Spinning..." : "SPIN"}</button>
+            className="px-6 py-2 bg-amber-600 hover:bg-amber-500 disabled:bg-white/10 disabled:text-white/30 rounded-xl text-white font-bold text-sm active:scale-95 transition-all">
+            {spinning ? "Spinning..." : "SPIN"}
+          </button>
           <button onClick={clearBets} disabled={spinning}
-            className="px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-30 rounded-xl text-white text-sm active:scale-95 transition-all"
-          >Clear</button>
+            className="px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-30 rounded-xl text-white text-sm active:scale-95 transition-all">Clear</button>
         </div>
       </div>
       <GameOverModal show={gameOver} title="Out of Coins!" subtitle="Better luck next time!" isWin={false} onRestart={restart} onBack={onBack} />

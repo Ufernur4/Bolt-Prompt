@@ -103,21 +103,23 @@ X-Play — a Plato-style gaming platform with 14 mini-games, built with React + 
 - **Engagement Design**: Confetti canvas animation on wins (`src/components/Confetti.tsx`), GameOverModal with score count-up, shake-on-loss, trophy/sad emoji, Play Again/Lobby buttons (`src/components/GameOverModal.tsx`). Streak glow animation for trivia 3x+ streaks.
 - **OLED Color Palette**: Background `#050210`, neon cyan accent `#00D9FF`, gradient header glow. All games and lobby use this palette.
 - **Lobby**: OLED dark theme (#050210), compact grid tiles (3 cols mobile, 4 cols desktop), category filters (All, Board, Sport, Party, Puzzle, Arcade). "X-Play" branding with cyan accents. Global mute toggle in header (Volume2/VolumeX icons). Tap sounds on all buttons.
+- **AI System**: All board game AIs use minimax with alpha-beta pruning. Configurable difficulty (Easy/Medium/Hard) controls search depth. Chess uses piece-square tables for positional evaluation. Reversi uses corner/edge position weights. Checkers supports multi-jump sequences. All AI games show an animated "AI thinking..." spinner during computation.
+- **Settings System**: Every game has a ⚙️ gear icon that opens a settings modal with game-specific options (difficulty, grid size, game mode, speed, etc.).
 - **Games** (14 total, matching user spec):
-  - **Tic Tac Toe** (Board) — 3D X/O vs AI (minimax, 3 difficulty levels). Touch: tap cells.
-  - **Chess** (Board) — 2D chess with all rules, unicode pieces, AI with alpha-beta pruning (piece-square tables, depth 1-3), 3 difficulty levels (Easy/Medium/Hard). Touch: tap to select/move.
-  - **Checkers** (Board) — 3D checkers vs AI with minimax (multi-jump + king positioning scoring, depth 1-5), 3 difficulty levels. Touch: tap pieces/squares.
-  - **Connect 4** (Board) — 3D disc-drop vs AI with minimax alpha-beta (window evaluation, depth 2-6), 3 difficulty levels. Touch: tap columns.
-  - **Memory** (Party) — 3D card matching. Touch: tap cards.
+  - **Tic Tac Toe** (Board) — 3D X/O vs AI (minimax, 3 difficulty levels, 3×3/4×4/5×5 grid sizes). Touch: tap cells.
+  - **Chess** (Board) — 2D chess with all rules, unicode pieces, AI with minimax+alpha-beta+PST (depth 2/3/4), 3 difficulty levels (Easy/Medium/Hard). Touch: tap to select/move.
+  - **Checkers** (Board) — 3D checkers vs AI with minimax (multi-jump sequences + king positioning, depth 1-5), 3 difficulty levels. Touch: tap pieces/squares.
+  - **Connect 4** (Board) — 3D disc-drop vs AI with minimax alpha-beta (threat detection, center preference, depth 2-6), 3 difficulty levels. Touch: tap columns.
+  - **Memory** (Party) — 3D card matching (4×4/6×6/8×8 grid sizes). Touch: tap cards.
   - **Trivia** (Party) — 10-question quiz, 15s timer, 20 questions pool, streak scoring.
-  - **Bowling** (Sport) — aim slider + power bar, 10 frames, AI opponent scoring.
-  - **Darts** (Sport) — 3D dartboard with crosshair, 5 rounds vs AI. Touch: aim + tap to throw.
-  - **Reversi** (Board) — 3D Othello vs AI with minimax (positional weighting matrix, mobility scoring, depth 1-5), proper pass handling, 3 difficulty levels.
+  - **Bowling** (Sport) — aim slider + power bar, 10 frames, AI opponent scoring, lane width settings.
+  - **Darts** (Sport) — 3D dartboard with crosshair, Classic/501/301 game modes vs AI. Touch: aim + tap to throw.
+  - **Reversi** (Board) — 3D Othello vs AI with minimax (positional weighting matrix, mobility scoring, depth 1-5), proper pass-turn handling, 3 difficulty levels.
   - **Minesweeper** (Puzzle) — classic minesweeper, 3 difficulty levels. Touch: tap to reveal, right-click to flag.
-  - **Snake** (Arcade) — 3D snake with growing tail. Touch: DPad.
+  - **Snake** (Arcade) — 3D snake with growing tail, speed settings, wall-wrap toggle. Touch: DPad.
   - **Ludo** (Party) — 4-player (3 AI), dice rolling, token movement, captures.
-  - **Würfelspiel** (Party) — dice roll-or-hold game, first to 100, AI opponent.
-  - **Roulette** (Party) — spinning wheel, coin-based betting (red/black/numbers/dozens).
+  - **Würfelspiel** (Party) — dice roll-or-hold game with CSS tumbling dice animation, first to 100, AI opponent.
+  - **Roulette** (Party) — spinning wheel with rAF-based smooth physics + ball animation, coin-based betting.
 - **Touch Controls** (`src/components/game/TouchControls.tsx`): VirtualJoystick, DPad, ActionButton — auto-detect touch devices.
 - **Game Settings** (`src/components/GameSettings.tsx`): Shared settings modal (gear icon) for per-game rules/difficulty. Used by Chess, Connect4, Checkers, Reversi. Supports select and toggle options with dark-themed UI.
 - **AI Lifecycle**: All AI games use `useRef` timeout tracking + `mountedRef` pattern to prevent race conditions and state updates after unmount/restart.

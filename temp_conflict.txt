@@ -1,0 +1,25 @@
+<<<<<<< HEAD
+function generateCards(): Card[] {
+  const pairs = 8; const indices: number[] = [];
+  for (let i = 0; i < pairs; i++) indices.push(i, i);
+  for (let i = indices.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [indices[i], indices[j]] = [indices[j], indices[i]]; }
+  return indices.map((colorIndex, i) => ({ id: i, colorIndex, flipped: false, matched: false, row: Math.floor(i / 4), col: i % 4 }));
+=======
+function generateCards(pairs: number, rows: number, cols: number): Card[] {
+  const indices: number[] = [];
+  for (let i = 0; i < pairs; i++) {
+    indices.push(i, i);
+  }
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  return indices.map((colorIndex, i) => ({
+    id: i,
+    colorIndex,
+    flipped: false,
+    matched: false,
+    row: Math.floor(i / cols),
+    col: i % cols,
+  }));
+>>>>>>> f539aa3 (Smart AI Opponents & Game Upgrades (Task #3))

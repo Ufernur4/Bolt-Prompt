@@ -16,21 +16,68 @@ function createBoard(): Board {
   return board;
 }
 
+function getJumpSequences(board: Board, r: number, c: number, player: Player, visited: Set<string> = new Set()): { to: [number, number]; captures: [number, number][] }[] {
+  const dirs = board[r][c].king ? [[-1, -1], [-1, 1], [1, -1], [1, 1]] : (player === 1 ? [[-1, -1], [-1, 1]] : [[1, -1], [1, 1]]);
+  const sequences: { to: [number, number]; captures: [number, number][] }[] = [];
+
+  for (const [dr, dc] of dirs) {
+    const mr = r + dr, mc = c + dc;
+    const jr = r + 2 * dr, jc = c + 2 * dc;
+    const key = `${mr}-${mc}`;
+    if (jr >= 0 && jr < SIZE && jc >= 0 && jc < SIZE &&
+        board[mr][mc].player !== 0 && board[mr][mc].player !== player &&
+        board[jr][jc].player === 0 && !visited.has(key)) {
+      const newVisited = new Set(visited);
+      newVisited.add(key);
+
+      const savedJump = { ...board[jr][jc] };
+      const savedMid = { ...board[mr][mc] };
+      const savedOrig = { ...board[r][c] };
+      board[jr][jc] = { ...board[r][c] };
+      board[mr][mc] = { player: 0, king: false };
+      board[r][c] = { player: 0, king: false };
+
+      if ((player === 1 && jr === 0) || (player === 2 && jr === SIZE - 1)) {
+        board[jr][jc].king = true;
+      }
+
+      const further = getJumpSequences(board, jr, jc, player, newVisited);
+
+      board[r][c] = savedOrig;
+      board[mr][mc] = savedMid;
+      board[jr][jc] = savedJump;
+
+      if (further.length > 0) {
+        for (const seq of further) {
+          sequences.push({ to: seq.to, captures: [[mr, mc], ...seq.captures] });
+        }
+      } else {
+        sequences.push({ to: [jr, jc], captures: [[mr, mc]] });
+      }
+    }
+  }
+  return sequences;
+}
+
 function getValidMoves(board: Board, player: Player): { from: [number, number]; to: [number, number]; captures: [number, number][] }[] {
   const moves: { from: [number, number]; to: [number, number]; captures: [number, number][] }[] = [];
   const captures: typeof moves = [];
   const dirs = player === 1 ? [[-1, -1], [-1, 1]] : [[1, -1], [1, 1]];
   const kingDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
-    if (board[r][c].player !== player) continue;
-    const useDirs = board[r][c].king ? kingDirs : dirs;
-    for (const [dr, dc] of useDirs) {
-      const nr = r + dr, nc = c + dc;
-      if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
-        if (board[nr][nc].player === 0) moves.push({ from: [r, c], to: [nr, nc], captures: [] });
-        else if (board[nr][nc].player !== player) {
-          const jr = nr + dr, jc = nc + dc;
-          if (jr >= 0 && jr < SIZE && jc >= 0 && jc < SIZE && board[jr][jc].player === 0) captures.push({ from: [r, c], to: [jr, jc], captures: [[nr, nc]] });
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (board[r][c].player !== player) continue;
+
+      const jumpSeqs = getJumpSequences(board, r, c, player);
+      for (const seq of jumpSeqs) {
+        captures.push({ from: [r, c], to: seq.to, captures: seq.captures });
+      }
+
+      const useDirs = board[r][c].king ? kingDirs : dirs;
+      for (const [dr, dc] of useDirs) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc].player === 0) {
+          moves.push({ from: [r, c], to: [nr, nc], captures: [] });
         }
       }
     }
@@ -50,32 +97,39 @@ function applyMove(board: Board, move: { from: [number, number]; to: [number, nu
 
 function evaluateBoard(board: Board): number {
   let score = 0;
-  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
-    const cell = board[r][c];
-    if (cell.player === 0) continue;
-    let val = cell.king ? 5 : 3;
-    if (cell.player === 2) {
-      val += r * 0.1;
-      if (c === 0 || c === SIZE - 1) val += 0.5;
-    } else {
-      val += (SIZE - 1 - r) * 0.1;
-      if (c === 0 || c === SIZE - 1) val += 0.5;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const cell = board[r][c];
+      if (cell.player === 0) continue;
+      let val = cell.king ? 5 : 3;
+      if (cell.player === 2) {
+        val += r * 0.1;
+        if (c === 0 || c === SIZE - 1) val += 0.5;
+        if (r === SIZE - 1) val += 1;
+        score += val;
+      } else {
+        val += (SIZE - 1 - r) * 0.1;
+        if (c === 0 || c === SIZE - 1) val += 0.5;
+        if (r === 0) val += 1;
+        score -= val;
+      }
     }
-    score += cell.player === 2 ? val : -val;
   }
   return score;
 }
 
 function minimaxCheckers(board: Board, depth: number, alpha: number, beta: number, isMax: boolean): number {
-  const player: Player = isMax ? 2 : 1;
-  const moves = getValidMoves(board, player);
-  if (moves.length === 0) return isMax ? -10000 : 10000;
+  const p1Moves = getValidMoves(board, 1);
+  const p2Moves = getValidMoves(board, 2);
+  if (p1Moves.length === 0) return 1000 + depth;
+  if (p2Moves.length === 0) return -1000 - depth;
   if (depth === 0) return evaluateBoard(board);
 
+  const moves = isMax ? p2Moves : p1Moves;
   if (isMax) {
     let maxEval = -Infinity;
-    for (const m of moves) {
-      const nb = applyMove(board, m);
+    for (const move of moves) {
+      const nb = applyMove(board, move);
       const ev = minimaxCheckers(nb, depth - 1, alpha, beta, false);
       maxEval = Math.max(maxEval, ev);
       alpha = Math.max(alpha, ev);
@@ -84,8 +138,8 @@ function minimaxCheckers(board: Board, depth: number, alpha: number, beta: numbe
     return maxEval;
   } else {
     let minEval = Infinity;
-    for (const m of moves) {
-      const nb = applyMove(board, m);
+    for (const move of moves) {
+      const nb = applyMove(board, move);
       const ev = minimaxCheckers(nb, depth - 1, alpha, beta, true);
       minEval = Math.min(minEval, ev);
       beta = Math.min(beta, ev);
@@ -95,24 +149,38 @@ function minimaxCheckers(board: Board, depth: number, alpha: number, beta: numbe
   }
 }
 
-function getAIMove(board: Board, difficulty: string): { from: [number, number]; to: [number, number]; captures: [number, number][] } | null {
+const DIFFICULTY_DEPTH: Record<string, number> = { easy: 1, medium: 3, hard: 5 };
+
+function getAIMove(board: Board, depth: number): { from: [number, number]; to: [number, number]; captures: [number, number][] } | null {
   const moves = getValidMoves(board, 2);
   if (moves.length === 0) return null;
-
-  const depth = difficulty === "easy" ? 1 : difficulty === "medium" ? 3 : 5;
-
-  if (difficulty === "easy" && Math.random() < 0.3) {
-    return moves[Math.floor(Math.random() * moves.length)];
-  }
+  if (moves.length === 1) return moves[0];
 
   let bestScore = -Infinity;
   let bestMove = moves[0];
-  for (const m of moves) {
-    const nb = applyMove(board, m);
+  for (const move of moves) {
+    const nb = applyMove(board, move);
     const score = minimaxCheckers(nb, depth - 1, -Infinity, Infinity, false);
-    if (score > bestScore) { bestScore = score; bestMove = m; }
+    if (score > bestScore) {
+      bestScore = score;
+      bestMove = move;
+    }
   }
   return bestMove;
+}
+
+function ThinkingIndicator() {
+  const [dots, setDots] = useState("");
+  useEffect(() => {
+    const interval = setInterval(() => setDots(d => d.length >= 3 ? "" : d + "."), 400);
+    return () => clearInterval(interval);
+  }, []);
+  return (
+    <div className="flex items-center gap-2">
+      <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+      <span className="text-indigo-300 text-xs font-medium">AI thinking{dots}</span>
+    </div>
+  );
 }
 
 function Piece({ position, player, king, selected, onClick }: { position: [number, number, number]; player: Player; king: boolean; selected: boolean; onClick: () => void }) {
@@ -191,12 +259,18 @@ export default function Checkers({ onBack }: { onBack: () => void }) {
         const newBoard = applyMove(board, move);
         setBoard(newBoard); setSelected(null);
         const end = checkGameEnd(newBoard);
-        if (end) { setWinner(end); setGameOver(true); if (end === "You") setPlayerScore((s) => s + 1); else setAiScore((s) => s + 1); return; }
+        if (end) {
+          setWinner(end); setGameOver(true);
+          if (end === "You") { setPlayerScore((s) => s + 1); SFX.win(); }
+          else { setAiScore((s) => s + 1); SFX.lose(); }
+          return;
+        }
         setIsPlayerTurn(false);
         setAiThinking(true);
+        const depth = DIFFICULTY_DEPTH[settingsData.values.difficulty as string] || 3;
         aiTimeout.current = setTimeout(() => {
           if (!mountedRef.current) return;
-          const aiMove = getAIMove(newBoard, settingsData.values.difficulty as string);
+          const aiMove = getAIMove(newBoard, depth);
           if (!mountedRef.current) return;
           setAiThinking(false);
           if (aiMove) {
@@ -205,10 +279,17 @@ export default function Checkers({ onBack }: { onBack: () => void }) {
             const aiBoard = applyMove(newBoard, aiMove);
             setBoard(aiBoard);
             const end2 = checkGameEnd(aiBoard);
-            if (end2) { setWinner(end2); setGameOver(true); if (end2 === "You") setPlayerScore((s) => s + 1); else setAiScore((s) => s + 1); }
-          } else { setWinner("You"); setGameOver(true); setPlayerScore((s) => s + 1); }
+            if (end2) {
+              setWinner(end2); setGameOver(true);
+              if (end2 === "You") { setPlayerScore((s) => s + 1); SFX.win(); }
+              else { setAiScore((s) => s + 1); SFX.lose(); }
+            }
+          } else {
+            setWinner("You"); setGameOver(true);
+            setPlayerScore((s) => s + 1); SFX.win();
+          }
           setIsPlayerTurn(true);
-        }, 200);
+        }, 500);
       } else if (board[r][c].player === 1) { SFX.tap(); setSelected([r, c]); }
       else setSelected(null);
     } else if (board[r][c].player === 1) { SFX.tap(); setSelected([r, c]); }
@@ -225,12 +306,12 @@ export default function Checkers({ onBack }: { onBack: () => void }) {
         <GameSettings {...settingsData} compact />
       </div>
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white/60 text-xs">
-        {aiThinking ? (
-          <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 bg-[#00D9FF] rounded-full animate-pulse" />AI thinking...</span>
-        ) : isPlayerTurn ? (selected ? "Tap a highlighted square to move" : "Tap a red piece to select") : ""}
+        {aiThinking ? <ThinkingIndicator /> : (isPlayerTurn ? (selected ? "Tap a highlighted square to move" : "Tap a red piece to select") : "")}
       </div>
       <GameOverModal show={gameOver} title={winner === "You" ? "You Win!" : "AI Wins!"} isWin={winner === "You"} onRestart={handleRestart} onBack={onBack} />
-      <Canvas key={gameKey} camera={{ position: [0, 8, 6], fov: 45 }}><Scene board={board} selected={selected} validTargets={validTargets} onCellClick={handleCellClick} /></Canvas>
+      <Canvas key={gameKey} camera={{ position: [0, 8, 6], fov: 45 }}>
+        <Scene board={board} selected={selected} validTargets={validTargets} onCellClick={handleCellClick} />
+      </Canvas>
     </div>
   );
 }

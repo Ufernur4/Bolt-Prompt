@@ -14,6 +14,8 @@ const RING_SCORES = [
   { inner: 2.0, outer: 3.0, score: 1, label: "Edge", color: "#64748b" },
 ];
 
+type GameMode = "501" | "301" | "classic";
+
 function Dartboard() {
   return (
     <group rotation={[0, 0, 0]}>
@@ -70,9 +72,28 @@ function getScore(x: number, y: number): { score: number; label: string } {
   return { score: 0, label: "Miss!" };
 }
 
+function ThinkingIndicator() {
+  const [dots, setDots] = useState("");
+  useEffect(() => {
+    const interval = setInterval(() => setDots(d => d.length >= 3 ? "" : d + "."), 400);
+    return () => clearInterval(interval);
+  }, []);
+  return (
+    <div className="flex items-center gap-2">
+      <div className="w-4 h-4 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
+      <span className="text-red-300 text-xs font-medium">AI throwing{dots}</span>
+    </div>
+  );
+}
+
 export default function Darts({ onBack }: { onBack: () => void }) {
+  const [gameMode, setGameMode] = useState<GameMode>("classic");
+  const startingScore = gameMode === "501" ? 501 : gameMode === "301" ? 301 : 0;
+
   const [playerScore, setPlayerScore] = useState(0);
   const [aiScore, setAiScore] = useState(0);
+  const [playerRemaining, setPlayerRemaining] = useState(startingScore);
+  const [aiRemaining, setAiRemaining] = useState(startingScore);
   const [round, setRound] = useState(1);
   const [throwsLeft, setThrowsLeft] = useState(3);
   const [isPlayerTurn, setIsPlayerTurn] = useState(true);
@@ -80,8 +101,13 @@ export default function Darts({ onBack }: { onBack: () => void }) {
   const [lastHit, setLastHit] = useState("");
   const [gameOver, setGameOver] = useState(false);
   const [gameKey, setGameKey] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aiThinking, setAiThinking] = useState(false);
+  const [winner, setWinner] = useState("");
   const aimRef = useRef({ x: 0, y: 0 });
-  const MAX_ROUNDS = 5;
+  const MAX_ROUNDS = gameMode === "classic" ? 5 : 20;
+
+  const isCountdown = gameMode === "501" || gameMode === "301";
 
   useEffect(() => {
     const handleMove = (e: MouseEvent) => { aimRef.current.x = ((e.clientX - window.innerWidth / 2) / (window.innerWidth / 2)) * 2; aimRef.current.y = -((e.clientY - window.innerHeight / 2) / (window.innerHeight / 2)) * 2; };
@@ -100,21 +126,85 @@ export default function Darts({ onBack }: { onBack: () => void }) {
     setTimeout(() => SFX.hit(), 200);
     if (hit.score >= 20) setTimeout(() => SFX.streak(), 300);
     setDarts((prev) => [...prev, { x, y }]);
-    setPlayerScore((s) => s + hit.score);
-    setLastHit(`${hit.label} +${hit.score}`);
+
+    if (isCountdown) {
+      const newRemaining = playerRemaining - hit.score;
+      if (newRemaining < 0) {
+        setLastHit(`BUST! ${hit.label} (${hit.score}) exceeds remaining`);
+      } else if (newRemaining === 0) {
+        setPlayerRemaining(0);
+        setLastHit(`${hit.label} — Checkout!`);
+        setWinner("You");
+        setGameOver(true);
+        return;
+      } else {
+        setPlayerRemaining(newRemaining);
+        setLastHit(`${hit.label} -${hit.score} (${newRemaining} left)`);
+      }
+    } else {
+      setPlayerScore((s) => s + hit.score);
+      setLastHit(`${hit.label} +${hit.score}`);
+    }
+
     const newThrows = throwsLeft - 1;
     if (newThrows <= 0) {
       setIsPlayerTurn(false);
+      setAiThinking(true);
       setTimeout(() => {
         let aiRoundScore = 0;
         const aiDarts: { x: number; y: number }[] = [];
-        for (let i = 0; i < 3; i++) { const ax = (Math.random() - 0.5) * 1.6; const ay = (Math.random() - 0.5) * 1.6; aiRoundScore += getScore(ax, ay).score; aiDarts.push({ x: ax, y: ay }); }
-        setAiScore((s) => s + aiRoundScore); setDarts(aiDarts);
-        setLastHit(`AI scored ${aiRoundScore} this round`);
-        setTimeout(() => { if (round >= MAX_ROUNDS) setGameOver(true); else { setRound((r) => r + 1); setThrowsLeft(3); setDarts([]); setIsPlayerTurn(true); } }, 1500);
+        let currentAiRemaining = aiRemaining;
+        for (let i = 0; i < 3; i++) {
+          const ax = (Math.random() - 0.5) * 1.6;
+          const ay = (Math.random() - 0.5) * 1.6;
+          const aiHit = getScore(ax, ay);
+
+          if (isCountdown) {
+            const newRem = currentAiRemaining - aiHit.score;
+            if (newRem >= 0) {
+              currentAiRemaining = newRem;
+              aiRoundScore += aiHit.score;
+            }
+          } else {
+            aiRoundScore += aiHit.score;
+          }
+          aiDarts.push({ x: ax, y: ay });
+        }
+
+        if (isCountdown) {
+          setAiRemaining(currentAiRemaining);
+          setLastHit(`AI scored ${aiRoundScore} (${currentAiRemaining} left)`);
+          if (currentAiRemaining === 0) {
+            setWinner("AI");
+            setGameOver(true);
+            setAiThinking(false);
+            setDarts(aiDarts);
+            return;
+          }
+        } else {
+          setAiScore((s) => s + aiRoundScore);
+          setLastHit(`AI scored ${aiRoundScore} this round`);
+        }
+        setDarts(aiDarts);
+        setAiThinking(false);
+
+        setTimeout(() => {
+          if (round >= MAX_ROUNDS) {
+            if (isCountdown) {
+              setWinner(playerRemaining < currentAiRemaining ? "You" : currentAiRemaining < playerRemaining ? "AI" : "Draw");
+            } else {
+              setWinner(playerScore > aiScore + aiRoundScore ? "You" : aiScore + aiRoundScore > playerScore ? "AI" : "Draw");
+            }
+            setGameOver(true);
+          } else {
+            setRound((r) => r + 1); setThrowsLeft(3); setDarts([]); setIsPlayerTurn(true);
+          }
+        }, 1500);
       }, 800);
-    } else { setThrowsLeft(newThrows); }
-  }, [isPlayerTurn, gameOver, throwsLeft, round]);
+    } else {
+      setThrowsLeft(newThrows);
+    }
+  }, [isPlayerTurn, gameOver, throwsLeft, round, playerRemaining, aiRemaining, isCountdown, playerScore, aiScore, MAX_ROUNDS]);
 
   useEffect(() => {
     const handleClick = () => throwDart();
@@ -124,30 +214,70 @@ export default function Darts({ onBack }: { onBack: () => void }) {
     return () => { window.removeEventListener("click", handleClick); window.removeEventListener("keydown", handleKey); };
   }, [throwDart]);
 
-  const handleRestart = () => { setPlayerScore(0); setAiScore(0); setRound(1); setThrowsLeft(3); setIsPlayerTurn(true); setDarts([]); setLastHit(""); setGameOver(false); setGameKey((k) => k + 1); };
+  const handleRestart = () => {
+    const ss = gameMode === "501" ? 501 : gameMode === "301" ? 301 : 0;
+    setPlayerScore(0); setAiScore(0); setPlayerRemaining(ss); setAiRemaining(ss);
+    setRound(1); setThrowsLeft(3); setIsPlayerTurn(true); setDarts([]);
+    setLastHit(""); setGameOver(false); setWinner(""); setGameKey((k) => k + 1); setAiThinking(false);
+  };
+
+  const displayPlayerScore = isCountdown ? playerRemaining : playerScore;
+  const displayAiScore = isCountdown ? aiRemaining : aiScore;
 
   return (
     <div className="w-full h-screen relative bg-[#050210]">
       <div className="absolute top-4 left-4 z-10 flex gap-3">
         <button onClick={(e) => { e.stopPropagation(); onBack(); }} className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white hover:bg-white/20 transition-colors text-sm font-medium active:scale-95">Back</button>
-        <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-emerald-400 text-sm font-medium">You: {playerScore}</div>
-        <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-red-400 text-sm font-medium">AI: {aiScore}</div>
-        <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white text-sm font-medium">Rnd {round}/{MAX_ROUNDS}</div>
+        <button onClick={(e) => { e.stopPropagation(); setSettingsOpen(true); }} className="px-2 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white hover:bg-white/20 transition-colors text-sm">⚙️</button>
+        <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-emerald-400 text-sm font-medium">You: {displayPlayerScore}</div>
+        <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-red-400 text-sm font-medium">AI: {displayAiScore}</div>
+        <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white text-sm font-medium">
+          {gameMode === "classic" ? `Rnd ${round}/${MAX_ROUNDS}` : `${gameMode} · Rnd ${round}`}
+        </div>
       </div>
       {lastHit && <div className="absolute top-16 left-1/2 -translate-x-1/2 z-10 px-4 py-2 bg-[#00D9FF]/20 backdrop-blur-md rounded-lg text-white text-sm font-bold animate-pulse">{lastHit}</div>}
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white/60 text-xs">
-        {isPlayerTurn ? `Aim & tap/click to throw · ${throwsLeft} throws left` : "AI throwing..."}
+        {aiThinking ? <ThinkingIndicator /> : (isPlayerTurn ? `Aim & tap/click to throw · ${throwsLeft} throws left` : "AI throwing...")}
       </div>
       <GameOverModal
         show={gameOver}
-        title={playerScore > aiScore ? "You Win!" : aiScore > playerScore ? "AI Wins!" : "Draw!"}
-        isWin={playerScore > aiScore}
-        score={playerScore}
-        subtitle={`AI: ${aiScore}`}
+        title={winner === "You" ? "You Win!" : winner === "AI" ? "AI Wins!" : winner === "Draw" ? "Draw!" : playerScore > aiScore ? "You Win!" : aiScore > playerScore ? "AI Wins!" : "Draw!"}
+        isWin={winner === "You" || (winner !== "AI" && playerScore > aiScore)}
+        score={displayPlayerScore}
+        subtitle={isCountdown ? `Remaining: You ${playerRemaining} - AI ${aiRemaining}` : `Final: ${playerScore} - ${aiScore}`}
         onRestart={(e: any) => { e?.stopPropagation?.(); handleRestart(); }}
         onBack={(e: any) => { e?.stopPropagation?.(); onBack(); }}
       />
-      <Canvas key={gameKey} camera={{ position: [0, 0, 4], fov: 50 }}><Scene aimRef={aimRef} darts={darts} /></Canvas>
+      {settingsOpen && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSettingsOpen(false)}>
+          <div className="p-5 bg-[#050210]/95 backdrop-blur-xl rounded-2xl border border-white/10 mx-4 min-w-[280px]" onClick={e => e.stopPropagation()}>
+            <h3 className="text-white font-bold text-lg mb-4">Darts Settings</h3>
+            <div className="mb-4">
+              <label className="text-white/60 text-xs mb-2 block">Game Mode</label>
+              <div className="flex gap-2">
+                {(["classic", "501", "301"] as GameMode[]).map(m => (
+                  <button key={m} onClick={() => setGameMode(m)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex-1 ${
+                      gameMode === m ? "bg-[#00D9FF] text-[#050210]" : "bg-white/10 text-white/60 hover:bg-white/20"
+                    }`}>
+                    {m === "classic" ? "Classic" : m}
+                    <span className="block text-[10px] opacity-60">
+                      {m === "classic" ? "5 rounds" : `Count to 0`}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => { handleRestart(); setSettingsOpen(false); }} className="flex-1 px-4 py-2 bg-[#00D9FF] rounded-lg text-[#050210] text-sm font-medium">New Game</button>
+              <button onClick={() => setSettingsOpen(false)} className="px-4 py-2 bg-white/10 rounded-lg text-white text-sm font-medium">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+      <Canvas key={gameKey} camera={{ position: [0, 0, 4], fov: 50 }}>
+        <Scene aimRef={aimRef} darts={darts} />
+      </Canvas>
     </div>
   );
 }

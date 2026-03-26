@@ -33,10 +33,13 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState("Swipe to aim, tap to set power");
   const [gameOver, setGameOver] = useState(false);
   const [aiScore, setAiScore] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [laneWidth, setLaneWidth] = useState<"narrow" | "normal" | "wide">("normal");
   const powerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const powerDir = useRef(1);
 
   const score = calculateScore(frames);
+  const laneWidthMultiplier = laneWidth === "narrow" ? 0.7 : laneWidth === "wide" ? 1.3 : 1;
 
   const startPower = useCallback(() => {
     if (phase !== "aim") return;
@@ -56,11 +59,11 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
 
   const throwBall = useCallback(() => {
     if (phase !== "power") return;
-    clearInterval(powerRef.current);
+    if (powerRef.current) clearInterval(powerRef.current);
     setPhase("roll");
     SFX.throw();
 
-    const accuracy = 1 - Math.abs(power - 75) / 100;
+    const accuracy = (1 - Math.abs(power - 75) / 100) * laneWidthMultiplier;
     const aimOffset = (aimX - 50) / 50;
     const hitCenter = aimOffset * 2;
 
@@ -87,7 +90,7 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
       setFrames(newFrames);
 
       if (isStrike) { setMessage("STRIKE! 🎳"); SFX.strike(); }
-      else if (isSpare) { setMessage("SPARE!"); SFX.achievement(); }
+      else if (isSpare) { setMessage("SPARE! 🎯"); SFX.achievement(); }
       else setMessage(`Knocked ${knocked} pins`);
 
       setPhase("result");
@@ -108,7 +111,7 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
         else { setRollInFrame(1); setPhase("aim"); setMessage("Second throw!"); }
       }, 1200);
     }, 600);
-  }, [phase, power, aimX, pins, frames, currentFrame, rollInFrame]);
+  }, [phase, power, aimX, pins, frames, currentFrame, rollInFrame, laneWidthMultiplier]);
 
   const finishGame = (finalFrames: typeof frames) => {
     const aiFrames: typeof frames = [];
@@ -132,7 +135,10 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
   return (
     <div className="w-full min-h-screen bg-[#050210] flex flex-col items-center">
       <div className="w-full px-3 py-3 flex items-center justify-between">
-        <button onClick={onBack} className="px-3 py-1.5 bg-white/10 rounded-lg text-white text-xs font-medium active:scale-95 transition-transform">Back</button>
+        <div className="flex gap-2">
+          <button onClick={onBack} className="px-3 py-1.5 bg-white/10 rounded-lg text-white text-xs font-medium active:scale-95 transition-transform">Back</button>
+          <button onClick={() => setSettingsOpen(true)} className="px-2 py-1.5 bg-white/10 rounded-lg text-white text-xs">⚙️</button>
+        </div>
         <div className="flex gap-2">
           <span className="px-2 py-1 bg-white/10 rounded-lg text-[#00D9FF] text-xs font-bold">Score: {score}</span>
           <span className="px-2 py-1 bg-white/10 rounded-lg text-white/60 text-xs">Frame {Math.min(currentFrame + 1, 10)}/10</span>
@@ -143,12 +149,26 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
         <div className="relative w-48 h-56 mb-6">
           <div className="absolute inset-0 bg-gradient-to-b from-[#2a1a0a] to-[#1a0a3e] rounded-t-[40%] rounded-b-lg" />
           {PIN_POSITIONS.map(([px, py], i) => (
-            <div key={i}
-              className={`absolute w-5 h-5 rounded-full transition-all duration-300 ${pins[i] ? "bg-white border border-white/30 shadow-md shadow-white/20" : "bg-white/10 scale-50 opacity-30"}`}
-              style={{ left: `${50 + px * 18}%`, top: `${15 + py * 18}%`, transform: "translate(-50%, -50%)" }}
+            <div
+              key={i}
+              className={`absolute w-5 h-5 rounded-full transition-all duration-500 ${
+                pins[i]
+                  ? "bg-white border border-white/30 shadow-md shadow-white/20 scale-100"
+                  : "bg-white/10 scale-0 opacity-0"
+              }`}
+              style={{
+                left: `${50 + px * 18}%`,
+                top: `${15 + py * 18}%`,
+                transform: "translate(-50%, -50%)",
+              }}
             />
           ))}
-          <div className="absolute bottom-2 w-4 h-4 rounded-full bg-[#00D9FF] shadow-lg shadow-[#00D9FF]/50 transition-all" style={{ left: `${aimX}%`, transform: "translateX(-50%)" }} />
+          <div
+            className={`absolute bottom-2 w-4 h-4 rounded-full bg-[#00D9FF] shadow-lg shadow-[#00D9FF]/50 transition-all duration-300 ${
+              phase === "roll" ? "scale-50 opacity-0 -translate-y-40" : ""
+            }`}
+            style={{ left: `${aimX}%`, transform: "translateX(-50%)" }}
+          />
         </div>
 
         <input type="range" min="10" max="90" value={aimX} onChange={e => setAimX(Number(e.target.value))} className="w-48 mb-4 accent-[#00D9FF]" disabled={phase !== "aim"} />
@@ -156,15 +176,24 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
 
         {phase === "power" && (
           <div className="w-48 h-4 bg-white/10 rounded-full mb-4 overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-green-500 via-yellow-500 to-red-500 transition-all duration-75" style={{ width: `${power}%` }} />
+            <div
+              className="h-full bg-gradient-to-r from-green-500 via-yellow-500 to-red-500 transition-all duration-75 rounded-full"
+              style={{ width: `${power}%` }}
+            />
           </div>
         )}
 
-        <button onClick={phase === "aim" ? startPower : phase === "power" ? throwBall : undefined} disabled={phase === "roll" || phase === "result"}
+        <button
+          onClick={phase === "aim" ? startPower : phase === "power" ? throwBall : undefined}
+          disabled={phase === "roll" || phase === "result"}
           className="px-8 py-3 bg-[#00D9FF] hover:brightness-110 disabled:bg-white/10 disabled:text-white/30 rounded-xl text-white font-bold text-sm transition-all active:scale-95"
-        >{phase === "aim" ? "Set Power" : phase === "power" ? "THROW!" : "..."}</button>
+        >
+          {phase === "aim" ? "Set Power" : phase === "power" ? "THROW!" : "..."}
+        </button>
 
-        <p className="text-white/60 text-sm mt-4 text-center font-medium">{message}</p>
+        <p className={`text-sm mt-4 text-center font-medium transition-all duration-300 ${
+          message.includes("STRIKE") || message.includes("SPARE") ? "text-amber-400 text-base" : "text-white/60"
+        }`}>{message}</p>
       </div>
 
       <GameOverModal
@@ -177,6 +206,31 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
         onRestart={restart}
         onBack={onBack}
       />
+
+      {settingsOpen && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSettingsOpen(false)}>
+          <div className="p-5 bg-[#1a0a3e]/95 backdrop-blur-xl rounded-2xl border border-white/10 mx-4 min-w-[280px]" onClick={e => e.stopPropagation()}>
+            <h3 className="text-white font-bold text-lg mb-4">Bowling Settings</h3>
+            <div className="mb-4">
+              <label className="text-white/60 text-xs mb-2 block">Lane Width</label>
+              <div className="flex gap-2">
+                {(["narrow", "normal", "wide"] as const).map(w => (
+                  <button key={w} onClick={() => setLaneWidth(w)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex-1 ${
+                      laneWidth === w ? "bg-purple-600 text-white" : "bg-white/10 text-white/60 hover:bg-white/20"
+                    }`}>
+                    {w.charAt(0).toUpperCase() + w.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => { restart(); setSettingsOpen(false); }} className="flex-1 px-4 py-2 bg-purple-600 rounded-lg text-white text-sm font-medium">New Game</button>
+              <button onClick={() => setSettingsOpen(false)} className="px-4 py-2 bg-white/10 rounded-lg text-white text-sm font-medium">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
