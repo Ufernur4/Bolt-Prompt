@@ -1,4 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { SFX } from "@/lib/sounds";
+import GameOverModal from "@/components/GameOverModal";
 
 interface Question { q: string; options: string[]; answer: number; category: string; }
 
@@ -26,8 +28,7 @@ const QUESTIONS: Question[] = [
 ];
 
 function shuffleQuestions(): Question[] {
-  const shuffled = [...QUESTIONS].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, 10);
+  return [...QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 10);
 }
 
 export default function Trivia({ onBack }: { onBack: () => void }) {
@@ -38,6 +39,7 @@ export default function Trivia({ onBack }: { onBack: () => void }) {
   const [timeLeft, setTimeLeft] = useState(15);
   const [gameOver, setGameOver] = useState(false);
   const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const q = questions[current];
@@ -47,7 +49,9 @@ export default function Trivia({ onBack }: { onBack: () => void }) {
     setTimeLeft(15);
     timerRef.current = setInterval(() => {
       setTimeLeft(t => {
-        if (t <= 1) { clearInterval(timerRef.current); setSelected(-1); setTimeout(() => nextQuestion(), 1500); return 0; }
+        if (t <= 1) { clearInterval(timerRef.current); SFX.wrong(); setSelected(-1); setTimeout(() => nextQuestion(), 1500); return 0; }
+        if (t <= 5) SFX.tickWarning();
+        else SFX.tick();
         return t - 1;
       });
     }, 1000);
@@ -63,28 +67,38 @@ export default function Trivia({ onBack }: { onBack: () => void }) {
   const handleAnswer = useCallback((idx: number) => {
     if (selected !== null || gameOver) return;
     clearInterval(timerRef.current);
+    SFX.tap();
     setSelected(idx);
     if (idx === q.answer) {
       const bonus = Math.max(1, timeLeft);
       setScore(s => s + 10 + bonus);
-      setStreak(s => s + 1);
+      const newStreak = streak + 1;
+      setStreak(newStreak);
+      if (newStreak > bestStreak) setBestStreak(newStreak);
+      if (newStreak >= 3) SFX.streak();
+      else SFX.correct();
     } else {
+      SFX.wrong();
       setStreak(0);
     }
     setTimeout(() => nextQuestion(), 1500);
-  }, [selected, gameOver, q, timeLeft, nextQuestion]);
+  }, [selected, gameOver, q, timeLeft, nextQuestion, streak, bestStreak]);
 
-  const restart = () => { setQuestions(shuffleQuestions()); setCurrent(0); setScore(0); setSelected(null); setStreak(0); setGameOver(false); };
+  const restart = () => { setQuestions(shuffleQuestions()); setCurrent(0); setScore(0); setSelected(null); setStreak(0); setBestStreak(0); setGameOver(false); };
 
   const optionColors = ["bg-blue-600", "bg-red-600", "bg-green-600", "bg-amber-600"];
 
   return (
-    <div className="w-full min-h-screen bg-[#0a0520] flex flex-col">
+    <div className="w-full min-h-screen bg-[#050210] flex flex-col">
       <div className="px-3 py-3 flex items-center justify-between">
-        <button onClick={onBack} className="px-3 py-1.5 bg-white/10 rounded-lg text-white text-xs font-medium">Back</button>
+        <button onClick={onBack} className="px-3 py-1.5 bg-white/10 rounded-lg text-white text-xs font-medium active:scale-95 transition-transform">Back</button>
         <div className="flex gap-2">
-          <span className="px-2 py-1 bg-white/10 rounded-lg text-cyan-400 text-xs font-bold">{score} pts</span>
-          {streak >= 2 && <span className="px-2 py-1 bg-amber-500/20 rounded-lg text-amber-400 text-xs font-bold">{streak}x streak</span>}
+          <span className="px-2 py-1 bg-white/10 rounded-lg text-[#00D9FF] text-xs font-bold">{score} pts</span>
+          {streak >= 2 && (
+            <span className={`px-2 py-1 bg-amber-500/20 rounded-lg text-amber-400 text-xs font-bold ${streak >= 3 ? "animate-streak-glow" : ""}`}>
+              🔥 {streak}x streak
+            </span>
+          )}
         </div>
       </div>
 
@@ -92,13 +106,13 @@ export default function Trivia({ onBack }: { onBack: () => void }) {
         <div className="mb-4 flex items-center gap-3">
           <span className="text-xs text-white/40 font-medium">{current + 1}/10</span>
           <div className="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-purple-500 to-cyan-500 transition-all" style={{ width: `${(current + 1) * 10}%` }} />
+            <div className="h-full bg-gradient-to-r from-[#00D9FF] to-[#8b5cf6] transition-all" style={{ width: `${(current + 1) * 10}%` }} />
           </div>
           <span className="text-xs text-white/40">{q.category}</span>
         </div>
 
-        <div className="w-12 h-12 rounded-full border-2 border-cyan-500 flex items-center justify-center mx-auto mb-4">
-          <span className={`text-lg font-bold ${timeLeft <= 5 ? "text-red-400" : "text-cyan-400"}`}>{timeLeft}</span>
+        <div className={`w-12 h-12 rounded-full border-2 ${timeLeft <= 5 ? "border-red-500 animate-pulse" : "border-[#00D9FF]"} flex items-center justify-center mx-auto mb-4`}>
+          <span className={`text-lg font-bold ${timeLeft <= 5 ? "text-red-400" : "text-[#00D9FF]"}`}>{timeLeft}</span>
         </div>
 
         <h2 className="text-lg sm:text-xl font-bold text-white text-center mb-6 leading-snug">{q.q}</h2>
@@ -111,15 +125,9 @@ export default function Trivia({ onBack }: { onBack: () => void }) {
             let bg = `${optionColors[i]}/20 border-white/10`;
             if (showResult && isCorrect) bg = "bg-green-500/30 border-green-400/50";
             else if (showResult && isChosen && !isCorrect) bg = "bg-red-500/30 border-red-400/50";
-
             return (
-              <button
-                key={i}
-                onClick={() => handleAnswer(i)}
-                disabled={selected !== null}
-                className={`w-full p-3 rounded-xl border text-left text-sm font-medium text-white transition-all active:scale-[0.98] ${
-                  showResult ? bg : `${optionColors[i]}/20 border-white/10 hover:border-white/30`
-                }`}
+              <button key={i} onClick={() => handleAnswer(i)} disabled={selected !== null}
+                className={`w-full p-3 rounded-xl border text-left text-sm font-medium text-white transition-all active:scale-[0.98] ${showResult ? bg : `${optionColors[i]}/20 border-white/10 hover:border-white/30`}`}
               >
                 <span className="opacity-50 mr-2">{String.fromCharCode(65 + i)}.</span>
                 {opt}
@@ -129,19 +137,18 @@ export default function Trivia({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      {gameOver && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="text-center p-6 bg-[#1a0a3e]/90 backdrop-blur-xl rounded-2xl border border-white/10 mx-4">
-            <h2 className="text-2xl font-bold text-white mb-1">Quiz Complete!</h2>
-            <p className="text-3xl font-bold text-cyan-400 mb-1">{score} points</p>
-            <p className="text-white/40 text-sm mb-4">Best streak: {streak}x</p>
-            <div className="flex gap-3 justify-center">
-              <button onClick={restart} className="px-5 py-2 bg-purple-600 rounded-lg text-white text-sm font-medium">Play Again</button>
-              <button onClick={onBack} className="px-5 py-2 bg-white/10 rounded-lg text-white text-sm font-medium">Back</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <GameOverModal
+        show={gameOver}
+        title="Quiz Complete!"
+        isWin={score >= 100}
+        score={score}
+        scoreLabel="points"
+        onRestart={restart}
+        onBack={onBack}
+        extraContent={
+          <p className="text-white/40 text-sm mb-1">Best streak: 🔥 {bestStreak}x</p>
+        }
+      />
     </div>
   );
 }

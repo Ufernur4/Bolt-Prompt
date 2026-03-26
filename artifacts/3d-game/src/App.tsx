@@ -27,9 +27,9 @@ const Roulette = lazy(() => import("@/games/Roulette"));
 
 function LoadingScreen() {
   return (
-    <div className="w-full h-screen flex items-center justify-center bg-[#0a0520]">
+    <div className="w-full h-screen flex items-center justify-center bg-[#050210]">
       <div className="text-center">
-        <div className="w-12 h-12 border-2 border-purple-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        <div className="w-12 h-12 border-2 border-[#00D9FF] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
         <p className="text-white/60 text-sm">Loading game...</p>
       </div>
     </div>
@@ -50,7 +50,7 @@ class ErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="w-full h-screen flex items-center justify-center bg-[#0a0520]">
+        <div className="w-full h-screen flex items-center justify-center bg-[#050210]">
           <div className="text-center p-8 bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10">
             <h2 className="text-2xl font-bold text-white mb-2">Something went wrong</h2>
             <p className="text-white/50 mb-6 text-sm">The game failed to load. Please try again.</p>
@@ -59,7 +59,7 @@ class ErrorBoundary extends Component<
                 this.setState({ hasError: false });
                 this.props.onBack();
               }}
-              className="px-6 py-2.5 bg-purple-600 hover:bg-purple-500 rounded-lg text-white font-medium transition-colors"
+              className="px-6 py-2.5 bg-[#00D9FF] hover:brightness-110 rounded-lg text-white font-medium transition-colors"
             >
               Back to Lobby
             </button>

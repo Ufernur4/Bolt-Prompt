@@ -99,7 +99,10 @@ Utility scripts package. Each script is a `.ts` file in `src/` with a correspond
 
 X-Play — a Plato-style gaming platform with 14 mini-games, built with React + Vite, Three.js for 3D games, HTML/CSS for 2D games.
 
-- **Lobby**: Dark purple theme (#0a0520), compact Plato-style grid tiles (3 cols mobile, 4 cols desktop), category filters (All, Board, Sport, Party, Puzzle, Arcade). Renamed to "X-Play" with cyan accents.
+- **Sound System** (`src/lib/sounds.ts`): Web Audio API synthesized SFX — no external files. Centralized `SFX` object with tap, click, move, place, capture, flip, match, correct, wrong, roll, throw, hit, strike, spin, tick, win, lose, streak, achievement, eat, reveal, flag, explosion, coinWin, coinLose. Mute toggle persisted in localStorage (`xplay-muted`).
+- **Engagement Design**: Confetti canvas animation on wins (`src/components/Confetti.tsx`), GameOverModal with score count-up, shake-on-loss, trophy/sad emoji, Play Again/Lobby buttons (`src/components/GameOverModal.tsx`). Streak glow animation for trivia 3x+ streaks.
+- **OLED Color Palette**: Background `#050210`, neon cyan accent `#00D9FF`, gradient header glow. All games and lobby use this palette.
+- **Lobby**: OLED dark theme (#050210), compact grid tiles (3 cols mobile, 4 cols desktop), category filters (All, Board, Sport, Party, Puzzle, Arcade). "X-Play" branding with cyan accents. Global mute toggle in header (Volume2/VolumeX icons). Tap sounds on all buttons.
 - **Games** (14 total, matching user spec):
   - **Tic Tac Toe** (Board) — 3D X/O vs AI (minimax, 3 difficulty levels). Touch: tap cells.
   - **Chess** (Board) — 2D chess with all rules, unicode pieces, AI opponent. Touch: tap to select/move.

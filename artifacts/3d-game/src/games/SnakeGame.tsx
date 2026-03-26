@@ -3,6 +3,8 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useIsTouchDevice } from "@/hooks/useGameInput";
 import { DPad, TouchOverlay } from "@/components/game/TouchControls";
+import { SFX } from "@/lib/sounds";
+import GameOverModal from "@/components/GameOverModal";
 
 const GRID_SIZE = 20;
 
@@ -27,11 +29,11 @@ function Scene({ snake, food }: { snake: Pos[]; food: Pos }) {
   return (
     <>
       <ambientLight intensity={0.3} /><directionalLight position={[10, 15, 10]} intensity={0.7} castShadow />
-      <pointLight position={[head.x, 3, head.z]} color="#8b5cf6" intensity={1.5} distance={6} />
+      <pointLight position={[head.x, 3, head.z]} color="#00D9FF" intensity={1.5} distance={6} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[GRID_SIZE / 2 - 0.5, -0.01, GRID_SIZE / 2 - 0.5]} receiveShadow><planeGeometry args={[GRID_SIZE + 1, GRID_SIZE + 1]} /><meshStandardMaterial color="#0f0524" roughness={0.9} /></mesh>
       {snake.map((seg, i) => <SnakeSegment key={i} position={[seg.x, 0.25, seg.z]} isHead={i === 0} index={i} />)}
       <Food position={[food.x, 0.3, food.z]} />
-      <fog attach="fog" args={["#0a0520", 8, 25]} />
+      <fog attach="fog" args={["#050210", 8, 25]} />
     </>
   );
 }
@@ -86,15 +88,17 @@ export default function SnakeGame({ onBack }: { onBack: () => void }) {
     if (gameOver) return;
     const interval = setInterval(() => {
       if (gameOverRef.current) return;
-      const s = snakeRef.current;
-      const d = dirRef.current;
-      const f = foodRef.current;
+      const s = snakeRef.current; const d = dirRef.current; const f = foodRef.current;
       const head = { x: s[0].x + d.x, z: s[0].z + d.z };
-      if (head.x < 0 || head.x >= GRID_SIZE || head.z < 0 || head.z >= GRID_SIZE) { setGameOver(true); return; }
-      if (s.some((seg) => seg.x === head.x && seg.z === head.z)) { setGameOver(true); return; }
+      if (head.x < 0 || head.x >= GRID_SIZE || head.z < 0 || head.z >= GRID_SIZE) { SFX.lose(); setGameOver(true); return; }
+      if (s.some((seg) => seg.x === head.x && seg.z === head.z)) { SFX.lose(); setGameOver(true); return; }
       const newSnake = [head, ...s];
-      if (head.x === f.x && head.z === f.z) { setScore((sc) => sc + 10); setFood(randomFood(newSnake)); setSpeed((sp) => Math.max(sp - 3, 60)); }
-      else newSnake.pop();
+      if (head.x === f.x && head.z === f.z) {
+        SFX.eat();
+        setScore((sc) => sc + 10);
+        setFood(randomFood(newSnake));
+        setSpeed((sp) => Math.max(sp - 3, 60));
+      } else newSnake.pop();
       setSnake(newSnake);
     }, speed);
     return () => clearInterval(interval);
@@ -106,32 +110,16 @@ export default function SnakeGame({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <div className="w-full h-screen relative bg-[#0a0520]">
+    <div className="w-full h-screen relative bg-[#050210]">
       <div className="absolute top-4 left-4 z-10 flex gap-3">
-        <button onClick={onBack} className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white hover:bg-white/20 transition-colors text-sm font-medium">Back</button>
-        <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white text-sm font-medium">Score: {score}</div>
+        <button onClick={onBack} className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white hover:bg-white/20 transition-colors text-sm font-medium active:scale-95">Back</button>
+        <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-[#00D9FF] text-sm font-medium">Score: {score}</div>
         <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white text-sm font-medium">Length: {snake.length}</div>
       </div>
       {!isTouch && <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white/60 text-xs">WASD or Arrow Keys to steer</div>}
-      {gameOver && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="text-center p-8 bg-card/90 backdrop-blur-xl rounded-2xl border border-white/10">
-            <h2 className="text-3xl font-bold text-white mb-2">Game Over!</h2>
-            <p className="text-purple-300 mb-1">Score: {score}</p>
-            <div className="flex gap-3 justify-center mt-4">
-              <button onClick={handleRestart} className="px-6 py-2.5 bg-purple-600 hover:bg-purple-500 rounded-lg text-white font-medium transition-colors">Play Again</button>
-              <button onClick={onBack} className="px-6 py-2.5 bg-white/10 hover:bg-white/20 rounded-lg text-white font-medium transition-colors">Back to Lobby</button>
-            </div>
-          </div>
-        </div>
-      )}
-      <TouchOverlay show={isTouch && !gameOver}>
-        <div />
-        <DPad onDirection={handleDPad} />
-      </TouchOverlay>
-      <Canvas key={gameKey} shadows camera={{ position: [10, 12, 18], fov: 50 }}>
-        <Scene snake={snake} food={food} />
-      </Canvas>
+      <GameOverModal show={gameOver} title="Game Over!" isWin={score >= 100} score={score} onRestart={handleRestart} onBack={onBack} />
+      <TouchOverlay show={isTouch && !gameOver}><div /><DPad onDirection={handleDPad} /></TouchOverlay>
+      <Canvas key={gameKey} shadows camera={{ position: [10, 12, 18], fov: 50 }}><Scene snake={snake} food={food} /></Canvas>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
+import { SFX } from "@/lib/sounds";
+import GameOverModal from "@/components/GameOverModal";
 
 type Piece = string;
 type Board = (Piece | null)[][];
@@ -20,9 +22,7 @@ const PIECE_CHARS: Record<string, string> = {
 };
 
 function cloneBoard(b: Board): Board { return b.map(r => [...r]); }
-
 function isInBounds(r: number, c: number) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
-
 function getColor(p: Piece | null) { return p ? p[0] as "w" | "b" : null; }
 
 function getRawMoves(board: Board, r: number, c: number): [number, number][] {
@@ -36,7 +36,6 @@ function getRawMoves(board: Board, r: number, c: number): [number, number][] {
   const addIfValid = (nr: number, nc: number) => {
     if (isInBounds(nr, nc) && getColor(board[nr][nc]) !== color) moves.push([nr, nc]);
   };
-
   const addSlide = (dr: number, dc: number) => {
     let nr = r + dr, nc = c + dc;
     while (isInBounds(nr, nc)) {
@@ -140,6 +139,7 @@ export default function Chess({ onBack }: { onBack: () => void }) {
   const [status, setStatus] = useState("");
   const [captured, setCaptured] = useState<{ w: string[]; b: string[] }>({ w: [], b: [] });
   const [gameKey, setGameKey] = useState(0);
+  const [isWin, setIsWin] = useState(false);
 
   const legalMoves = useMemo(() => {
     if (!selected) return [];
@@ -162,14 +162,19 @@ export default function Chess({ onBack }: { onBack: () => void }) {
     if (!isPlayerTurn || gameOver) return;
     if (selected) {
       if (legalSet.has(`${r}-${c}`)) {
+        const hasCapture = !!board[r][c];
         const result = doMove(board, selected[0], selected[1], r, c, captured);
         setBoard(result.board);
         setCaptured(result.captured);
         setSelected(null);
+        if (hasCapture) SFX.capture();
+        else SFX.move();
 
         if (!hasAnyLegalMove(result.board, "b")) {
           setGameOver(true);
-          setStatus(isKingInCheck(result.board, "b") ? "Checkmate! You win!" : "Stalemate!");
+          const win = isKingInCheck(result.board, "b");
+          setIsWin(win);
+          setStatus(win ? "Checkmate! You win!" : "Stalemate!");
           return;
         }
 
@@ -177,11 +182,15 @@ export default function Chess({ onBack }: { onBack: () => void }) {
         setTimeout(() => {
           const ai = getAIMove(result.board);
           if (ai) {
+            const aiCapture = !!result.board[ai.to[0]][ai.to[1]];
             const aiResult = doMove(result.board, ai.from[0], ai.from[1], ai.to[0], ai.to[1], result.captured);
             setBoard(aiResult.board);
             setCaptured(aiResult.captured);
+            if (aiCapture) SFX.capture();
+            else SFX.move();
             if (!hasAnyLegalMove(aiResult.board, "w")) {
               setGameOver(true);
+              setIsWin(false);
               setStatus(isKingInCheck(aiResult.board, "w") ? "Checkmate! AI wins!" : "Stalemate!");
               return;
             }
@@ -191,11 +200,13 @@ export default function Chess({ onBack }: { onBack: () => void }) {
           setIsPlayerTurn(true);
         }, 400);
       } else if (getColor(board[r][c]) === "w") {
+        SFX.tap();
         setSelected([r, c]);
       } else {
         setSelected(null);
       }
     } else if (getColor(board[r][c]) === "w") {
+      SFX.tap();
       setSelected([r, c]);
     }
   }, [board, selected, isPlayerTurn, gameOver, legalSet, doMove, captured]);
@@ -203,9 +214,9 @@ export default function Chess({ onBack }: { onBack: () => void }) {
   const restart = () => { setBoard(cloneBoard(INIT_BOARD)); setSelected(null); setIsPlayerTurn(true); setGameOver(false); setStatus(""); setCaptured({ w: [], b: [] }); setGameKey(k => k + 1); };
 
   return (
-    <div className="w-full min-h-screen bg-[#0a0520] flex flex-col items-center" key={gameKey}>
+    <div className="w-full min-h-screen bg-[#050210] flex flex-col items-center" key={gameKey}>
       <div className="w-full px-3 py-3 flex items-center justify-between max-w-lg mx-auto">
-        <button onClick={onBack} className="px-3 py-1.5 bg-white/10 rounded-lg text-white text-xs font-medium">Back</button>
+        <button onClick={onBack} className="px-3 py-1.5 bg-white/10 rounded-lg text-white text-xs font-medium active:scale-95 transition-transform">Back</button>
         <span className="text-white/60 text-xs">{status || (isPlayerTurn ? "Your turn (White)" : "AI thinking...")}</span>
       </div>
       <div className="flex gap-2 mb-2 px-3">
@@ -223,11 +234,11 @@ export default function Chess({ onBack }: { onBack: () => void }) {
                 key={`${r}-${c}`}
                 onClick={() => handleCell(r, c)}
                 className={`aspect-square flex items-center justify-center text-[clamp(1.2rem,4.5vw,2.2rem)] leading-none transition-colors ${
-                  isSelected ? "bg-cyan-500/40" : isTarget ? (hasCapture ? "bg-red-500/30" : "bg-cyan-500/20") : isDark ? "bg-[#2d1b69]" : "bg-[#ddd6fe]/15"
+                  isSelected ? "bg-[#00D9FF]/40" : isTarget ? (hasCapture ? "bg-red-500/30" : "bg-[#00D9FF]/20") : isDark ? "bg-[#2d1b69]" : "bg-[#ddd6fe]/15"
                 }`}
               >
                 {cell && <span className={getColor(cell) === "w" ? "text-white drop-shadow-lg" : "text-gray-300 drop-shadow-lg"}>{PIECE_CHARS[cell]}</span>}
-                {isTarget && !cell && <div className="w-2 h-2 rounded-full bg-cyan-400/50" />}
+                {isTarget && !cell && <div className="w-2 h-2 rounded-full bg-[#00D9FF]/50" />}
               </button>
             );
           }))}
@@ -236,17 +247,13 @@ export default function Chess({ onBack }: { onBack: () => void }) {
       <div className="flex gap-2 mt-2 px-3">
         <div className="text-xs text-white/40">Lost: <span className="text-lg">{captured.w.map(p => PIECE_CHARS[p] || "").join("")}</span></div>
       </div>
-      {gameOver && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="text-center p-6 bg-[#1a0a3e]/90 backdrop-blur-xl rounded-2xl border border-white/10 mx-4">
-            <h2 className="text-2xl font-bold text-white mb-2">{status}</h2>
-            <div className="flex gap-3 justify-center mt-4">
-              <button onClick={restart} className="px-5 py-2 bg-purple-600 rounded-lg text-white text-sm font-medium">Play Again</button>
-              <button onClick={onBack} className="px-5 py-2 bg-white/10 rounded-lg text-white text-sm font-medium">Back</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <GameOverModal
+        show={gameOver}
+        title={status}
+        isWin={isWin}
+        onRestart={restart}
+        onBack={onBack}
+      />
     </div>
   );
 }

@@ -1,9 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import {
   Grid3X3, Crown, Circle, Palette, Brain, Trophy, Crosshair, Disc,
-  Bomb, Bug, Dice5, Target, Zap, Users,
+  Bomb, Bug, Dice5, Target, Zap, Users, Volume2, VolumeX,
 } from "lucide-react";
 import { getLayoutConfig, type LayoutConfig } from "@/stores/settingsStore";
+import { SFX, isMuted, toggleMute } from "@/lib/sounds";
 
 interface GameInfo {
   id: string;
@@ -39,11 +40,11 @@ interface LobbyProps {
 
 function GameCardDefault({ game, onClick }: { game: GameInfo; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="group flex flex-col items-center p-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-95 hover:bg-white/[0.06] hover:border-white/[0.12]">
-      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${game.color} flex items-center justify-center text-white mb-2 group-hover:scale-110 transition-transform shadow-lg`}>
+    <button onClick={onClick} className="group flex flex-col items-center p-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-95 hover:bg-white/[0.06] hover:border-[#00D9FF]/20 hover:shadow-lg hover:shadow-[#00D9FF]/5">
+      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${game.color} flex items-center justify-center text-white mb-2 group-hover:scale-110 group-hover:shadow-xl transition-all duration-200 shadow-lg`}>
         {game.icon}
       </div>
-      <span className="text-xs font-medium text-white/70 text-center leading-tight">{game.title}</span>
+      <span className="text-xs font-medium text-white/70 text-center leading-tight group-hover:text-white/90 transition-colors">{game.title}</span>
     </button>
   );
 }
@@ -153,25 +154,60 @@ function renderGameCard(game: GameInfo, layout: LayoutConfig, onClick: () => voi
 export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const layout = useMemo(() => getLayoutConfig(), [layoutKey]);
+  const [muted, setMuted] = useState(isMuted());
+  const [pressedId, setPressedId] = useState<string | null>(null);
 
   const filteredGames = selectedCategory === "All" ? GAMES : GAMES.filter((g) => g.category === selectedCategory);
 
+  const handleCategoryClick = useCallback((cat: string) => {
+    SFX.tap();
+    setSelectedCategory(cat);
+  }, []);
+
+  const handleGameSelect = useCallback((id: string) => {
+    SFX.click();
+    setPressedId(id);
+    setTimeout(() => {
+      setPressedId(null);
+      onSelectGame(id);
+    }, 150);
+  }, [onSelectGame]);
+
+  const handleMuteToggle = useCallback(() => {
+    const newMuted = toggleMute();
+    setMuted(newMuted);
+    if (!newMuted) SFX.tap();
+  }, []);
+
   return (
-    <div className="min-h-screen bg-[#0a0520]">
-      <header className="border-b border-white/5 sticky top-0 z-20 bg-[#0a0520]/90 backdrop-blur-md">
+    <div className="min-h-screen bg-[#050210]">
+      <div className="hero-gradient absolute inset-x-0 top-0 h-64 pointer-events-none" />
+
+      <header className="border-b border-white/5 sticky top-0 z-20 bg-[#050210]/90 backdrop-blur-md">
         <div className="max-w-lg mx-auto px-3 py-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2 pl-10">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00D9FF] to-[#8b5cf6] flex items-center justify-center animate-glow-pulse">
               <Zap className="w-4 h-4 text-white" />
             </div>
-            <h1 className="text-base font-bold text-white">X-Play</h1>
+            <h1 className="text-base font-bold text-white tracking-tight">X-Play</h1>
           </div>
           <div className="flex items-center gap-3 text-xs text-white/40">
+            <button
+              onClick={handleMuteToggle}
+              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors active:scale-90"
+              aria-label={muted ? "Unmute" : "Mute"}
+            >
+              {muted ? (
+                <VolumeX className="w-4 h-4 text-white/40" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-[#00D9FF]" />
+              )}
+            </button>
             <div className="flex items-center gap-1">
               <Users className="w-3.5 h-3.5" />
               <span>2.4k</span>
             </div>
-            <div className="flex items-center gap-1 text-cyan-400">
+            <div className="flex items-center gap-1 text-[#00D9FF]">
               <Trophy className="w-3.5 h-3.5" />
               <span>{GAMES.length} Games</span>
             </div>
@@ -179,15 +215,15 @@ export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
         </div>
       </header>
 
-      <main className="max-w-lg mx-auto px-3 py-4">
+      <main className="max-w-lg mx-auto px-3 py-4 relative">
         <div className="flex items-center gap-1.5 mb-4 overflow-x-auto pb-1 scrollbar-hide">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-all whitespace-nowrap ${
+              onClick={() => handleCategoryClick(cat)}
+              className={`px-3 py-1 rounded-full text-xs font-medium transition-all whitespace-nowrap active:scale-95 ${
                 selectedCategory === cat
-                  ? "bg-cyan-600 text-white"
+                  ? "bg-[#00D9FF] text-white shadow-md shadow-[#00D9FF]/20"
                   : "bg-white/5 text-white/40 active:bg-white/10"
               }`}
             >
@@ -197,7 +233,7 @@ export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
         </div>
 
         <div className={`grid ${layout.gridCols} gap-2.5`}>
-          {filteredGames.map((game) => renderGameCard(game, layout, () => onSelectGame(game.id)))}
+          {filteredGames.map((game) => renderGameCard(game, layout, () => handleGameSelect(game.id)))}
         </div>
       </main>
     </div>
