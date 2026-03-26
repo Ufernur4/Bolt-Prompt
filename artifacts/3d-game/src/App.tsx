@@ -1,14 +1,24 @@
 import type { ComponentType, ReactNode } from "react";
-import { useState, lazy, Suspense, Component, useCallback } from "react";
+import { useState, useRef, useEffect, lazy, Suspense, Component, useCallback } from "react";
 import Lobby from "@/pages/Lobby";
 import Rankings from "@/pages/Rankings";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import Login from "@/pages/Login";
+import Shop from "@/pages/Shop";
+import BattlePass from "@/pages/BattlePass";
+import StoryLibrary from "@/pages/StoryLibrary";
+import StoryPlayer from "@/pages/StoryPlayer";
+import Analytics from "@/pages/Analytics";
 import AppSidebar, { type Page } from "@/components/AppSidebar";
+import DailyRewards from "@/components/DailyRewards";
 import { initSession, getUser, type UserData } from "@/stores/userStore";
 import { saveGameResult } from "@/stores/gameStore";
 import { addXP, addCoins } from "@/stores/userStore";
+import { updateChallengeProgress, resetStreakProgress } from "@/stores/dailyStore";
+import { addBattlePassXP } from "@/stores/battlePassStore";
+import { getSettings, applyAccessibilitySettings } from "@/stores/settingsStore";
+import type { StoryData } from "@/pages/StoryLibrary";
 
 const TicTacToe = lazy(() => import("@/games/TicTacToe"));
 const Chess = lazy(() => import("@/games/Chess"));
@@ -109,8 +119,15 @@ function App() {
   const [currentGame, setCurrentGame] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState<Page>("home");
   const [showLogin, setShowLogin] = useState(false);
+  const [showDailyReward, setShowDailyReward] = useState(false);
   const [user, setUser] = useState<UserData>(initSession);
   const [layoutKey, setLayoutKey] = useState(0);
+  const [activeStory, setActiveStory] = useState<StoryData | null>(null);
+  const winStreakRef = useRef(0);
+
+  useEffect(() => {
+    applyAccessibilitySettings(getSettings());
+  }, []);
 
   const refreshUser = useCallback(() => {
     setUser(getUser());
@@ -130,6 +147,17 @@ function App() {
       });
       addXP(won ? 50 : 15);
       addCoins(won ? 25 : 5);
+      updateChallengeProgress("games", 1, gameId);
+      if (won) {
+        updateChallengeProgress("wins", 1, gameId);
+        winStreakRef.current++;
+        updateChallengeProgress("streak", winStreakRef.current);
+      } else {
+        winStreakRef.current = 0;
+        resetStreakProgress();
+      }
+      updateChallengeProgress("score", score, gameId);
+      addBattlePassXP(won ? 100 : 30);
       refreshUser();
     }
     setCurrentGame(null);
@@ -158,8 +186,25 @@ function App() {
     );
   }
 
+  if (activeStory) {
+    return <StoryPlayer story={activeStory} onBack={() => setActiveStory(null)} />;
+  }
+
   return (
     <div className="relative">
+      <svg className="absolute w-0 h-0" aria-hidden="true">
+        <defs>
+          <filter id="protanopia-filter">
+            <feColorMatrix type="matrix" values="0.567,0.433,0,0,0 0.558,0.442,0,0,0 0,0.242,0.758,0,0 0,0,0,1,0" />
+          </filter>
+          <filter id="deuteranopia-filter">
+            <feColorMatrix type="matrix" values="0.625,0.375,0,0,0 0.7,0.3,0,0,0 0,0.3,0.7,0,0 0,0,0,1,0" />
+          </filter>
+          <filter id="tritanopia-filter">
+            <feColorMatrix type="matrix" values="0.95,0.05,0,0,0 0,0.433,0.567,0,0 0,0.475,0.525,0,0 0,0,0,1,0" />
+          </filter>
+        </defs>
+      </svg>
       <AppSidebar
         currentPage={currentPage}
         onNavigate={setCurrentPage}
@@ -168,9 +213,20 @@ function App() {
         onUserChange={refreshUser}
       />
 
-      {currentPage === "home" && <Lobby onSelectGame={setCurrentGame} layoutKey={layoutKey} />}
+      {currentPage === "home" && (
+        <Lobby
+          onSelectGame={setCurrentGame}
+          layoutKey={layoutKey}
+          onShowDailyReward={() => setShowDailyReward(true)}
+          onUserChange={refreshUser}
+        />
+      )}
       {currentPage === "rankings" && <Rankings />}
       {currentPage === "profile" && <Profile />}
+      {currentPage === "shop" && <Shop onUserChange={refreshUser} />}
+      {currentPage === "battlepass" && <BattlePass onUserChange={refreshUser} />}
+      {currentPage === "stories" && <StoryLibrary onSelectStory={setActiveStory} />}
+      {currentPage === "analytics" && <Analytics />}
       {currentPage === "settings" && (
         <Settings
           onLayoutChange={() => setLayoutKey((k) => k + 1)}
@@ -179,6 +235,13 @@ function App() {
       )}
 
       {showLogin && <Login onLogin={handleLogin} onClose={() => setShowLogin(false)} />}
+
+      {showDailyReward && (
+        <DailyRewards
+          onClose={() => setShowDailyReward(false)}
+          onUserChange={refreshUser}
+        />
+      )}
 
       {user.isGuest && currentPage === "home" && (
         <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-md">

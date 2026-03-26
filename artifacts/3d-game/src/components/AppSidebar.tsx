@@ -1,10 +1,12 @@
 import { useState, useCallback } from "react";
 import {
   Home, Trophy, User, Settings, Crown, LogIn, LogOut, Menu, X, Star, Zap,
+  ShoppingBag, Sword, BookOpen, BarChart3, Gift,
 } from "lucide-react";
 import { getUser, logout, type UserData } from "@/stores/userStore";
+import { getOwnedItems, SHOP_ITEMS } from "@/stores/shopStore";
 
-export type Page = "home" | "rankings" | "profile" | "settings";
+export type Page = "home" | "rankings" | "profile" | "settings" | "shop" | "battlepass" | "stories" | "analytics";
 
 interface AppSidebarProps {
   currentPage: Page;
@@ -18,11 +20,16 @@ const NAV_ITEMS: { id: Page; label: string; icon: React.ReactNode }[] = [
   { id: "home", label: "Home", icon: <Home className="w-5 h-5" /> },
   { id: "rankings", label: "Rankings", icon: <Trophy className="w-5 h-5" /> },
   { id: "profile", label: "Profile", icon: <User className="w-5 h-5" /> },
+  { id: "analytics", label: "Analytics", icon: <BarChart3 className="w-5 h-5" /> },
+  { id: "shop", label: "Shop", icon: <ShoppingBag className="w-5 h-5" /> },
+  { id: "battlepass", label: "Battle Pass", icon: <Sword className="w-5 h-5" /> },
+  { id: "stories", label: "Stories", icon: <BookOpen className="w-5 h-5" /> },
   { id: "settings", label: "Settings", icon: <Settings className="w-5 h-5" /> },
 ];
 
 export default function AppSidebar({ currentPage, onNavigate, user, onShowLogin, onUserChange }: AppSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const owned = getOwnedItems();
 
   const handleNavigate = useCallback(
     (page: Page) => {
@@ -37,6 +44,10 @@ export default function AppSidebar({ currentPage, onNavigate, user, onShowLogin,
     onUserChange();
     setIsOpen(false);
   }, [onUserChange]);
+
+  const avatarEmoji = owned.equippedAvatar
+    ? SHOP_ITEMS.find((i) => i.id === owned.equippedAvatar)?.emoji || null
+    : null;
 
   return (
     <>
@@ -73,7 +84,11 @@ export default function AppSidebar({ currentPage, onNavigate, user, onShowLogin,
           <div className="p-3 border-b border-white/5">
             <div className="flex items-center gap-3 p-2">
               <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center relative">
-                <User className="w-5 h-5 text-white" />
+                {avatarEmoji ? (
+                  <span className="text-xl">{avatarEmoji}</span>
+                ) : (
+                  <User className="w-5 h-5 text-white" />
+                )}
                 {user.isPremium && (
                   <div className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-yellow-500 flex items-center justify-center border border-[#0e0628]">
                     <Star className="w-2.5 h-2.5 text-white" />
@@ -86,7 +101,11 @@ export default function AppSidebar({ currentPage, onNavigate, user, onShowLogin,
                   {user.isGuest ? (
                     <span className="text-white/40">Playing as guest</span>
                   ) : (
-                    <span className="text-cyan-400">Level {user.level}</span>
+                    <>
+                      <span className="text-cyan-400">Level {user.level}</span>
+                      <span className="text-white/20">|</span>
+                      <span className="text-yellow-400">🪙 {user.coins}</span>
+                    </>
                   )}
                 </div>
               </div>

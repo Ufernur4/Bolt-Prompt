@@ -33,21 +33,58 @@ export const LAYOUT_PRESETS: LayoutConfig[] = [
   { id: "cozy", name: "Cozy", description: "Spacious comfortable layout", gridCols: "grid-cols-2 sm:grid-cols-3", cardStyle: "cozy" },
 ];
 
+export type ThemeVariant = "cyberpunk" | "minimalist" | "gaming";
+export type ColorblindMode = "none" | "protanopia" | "deuteranopia" | "tritanopia";
+export type FontSize = "small" | "medium" | "large";
+
 export interface AppSettings {
   layout: LayoutPreset;
   darkMode: boolean;
+  theme: ThemeVariant;
+  colorblindMode: ColorblindMode;
+  fontSize: FontSize;
+}
+
+const FONT_SIZE_SCALE: Record<FontSize, string> = {
+  small: "0.875",
+  medium: "1",
+  large: "1.15",
+};
+
+const COLORBLIND_FILTERS: Record<ColorblindMode, string> = {
+  none: "none",
+  protanopia: "url(#protanopia-filter)",
+  deuteranopia: "url(#deuteranopia-filter)",
+  tritanopia: "url(#tritanopia-filter)",
+};
+
+export function applyAccessibilitySettings(settings: AppSettings): void {
+  const root = document.documentElement;
+  root.style.fontSize = `${parseFloat(FONT_SIZE_SCALE[settings.fontSize || "medium"]) * 16}px`;
+  if (settings.colorblindMode && settings.colorblindMode !== "none") {
+    root.style.filter = COLORBLIND_FILTERS[settings.colorblindMode];
+  } else {
+    root.style.filter = "";
+  }
 }
 
 export function getSettings(): AppSettings {
   const stored = localStorage.getItem(SETTINGS_KEY);
   if (stored) {
     try {
-      return JSON.parse(stored);
+      const parsed = JSON.parse(stored);
+      return {
+        layout: parsed.layout || "default-grid",
+        darkMode: parsed.darkMode ?? true,
+        theme: parsed.theme || "cyberpunk",
+        colorblindMode: parsed.colorblindMode || "none",
+        fontSize: parsed.fontSize || "medium",
+      };
     } catch {
       // fall through
     }
   }
-  return { layout: "default-grid", darkMode: true };
+  return { layout: "default-grid", darkMode: true, theme: "cyberpunk", colorblindMode: "none", fontSize: "medium" };
 }
 
 export function saveSettings(settings: AppSettings): void {

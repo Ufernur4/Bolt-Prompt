@@ -1,27 +1,87 @@
-import { useMemo } from "react";
-import { User, Trophy, Target, Flame, Gamepad2, Star, Lock, TrendingUp } from "lucide-react";
-import { getUser } from "@/stores/userStore";
+import { useState, useMemo, useCallback } from "react";
+import { User, Trophy, Target, Flame, Gamepad2, Star, Lock, TrendingUp, Edit3, Save, X } from "lucide-react";
+import { getUser, saveUser } from "@/stores/userStore";
 import { getUserStats } from "@/stores/gameStore";
+import { getOwnedItems, SHOP_ITEMS, equipItem } from "@/stores/shopStore";
 
 export default function Profile() {
-  const user = useMemo(() => getUser(), []);
+  const [user, setUser] = useState(() => getUser());
   const stats = useMemo(() => getUserStats(user.id), [user.id]);
+  const [owned, setOwned] = useState(getOwnedItems);
+  const [editing, setEditing] = useState(false);
+  const [editBio, setEditBio] = useState(user.bio || "");
+  const [editName, setEditName] = useState(user.username);
 
   const unlockedCount = stats.achievements.filter((a) => a.unlocked).length;
+
+  const avatarEmoji = owned.equippedAvatar
+    ? SHOP_ITEMS.find((i) => i.id === owned.equippedAvatar)?.emoji || null
+    : null;
+
+  const badgeEmoji = owned.equippedBadge
+    ? SHOP_ITEMS.find((i) => i.id === owned.equippedBadge)?.emoji || null
+    : null;
+
+  const ownedAvatars = SHOP_ITEMS.filter((i) => i.category === "avatar" && owned.purchased.includes(i.id));
+
+  const handleSave = useCallback(() => {
+    const updated = { ...user, username: editName.trim() || user.username, bio: editBio.trim() };
+    saveUser(updated);
+    setUser(updated);
+    setEditing(false);
+  }, [user, editName, editBio]);
+
+  const handleEquipAvatar = useCallback((itemId: string) => {
+    equipItem(itemId, "avatar");
+    setOwned(getOwnedItems());
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#0a0520] p-4">
       <div className="max-w-lg mx-auto">
-        <div className="text-center mb-6">
+        <div className="text-center mb-6 relative">
+          {!editing && (
+            <button
+              onClick={() => setEditing(true)}
+              className="absolute top-0 right-0 p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+            >
+              <Edit3 className="w-4 h-4 text-white/40" />
+            </button>
+          )}
+          {editing && (
+            <div className="absolute top-0 right-0 flex gap-1">
+              <button onClick={handleSave} className="p-2 rounded-lg bg-green-500/10 hover:bg-green-500/20 transition-colors">
+                <Save className="w-4 h-4 text-green-400" />
+              </button>
+              <button onClick={() => setEditing(false)} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors">
+                <X className="w-4 h-4 text-white/40" />
+              </button>
+            </div>
+          )}
+
           <div className="w-20 h-20 rounded-full bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center mx-auto mb-3 relative">
-            <User className="w-8 h-8 text-white" />
+            {avatarEmoji ? (
+              <span className="text-3xl">{avatarEmoji}</span>
+            ) : (
+              <User className="w-8 h-8 text-white" />
+            )}
             {user.isPremium && (
               <div className="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 flex items-center justify-center border-2 border-[#0a0520]">
                 <Star className="w-3.5 h-3.5 text-white" />
               </div>
             )}
           </div>
-          <h1 className="text-xl font-bold text-white">{user.username}</h1>
+
+          {editing ? (
+            <input
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="text-xl font-bold text-white bg-white/5 border border-white/10 rounded-lg px-3 py-1 text-center w-48 focus:outline-none focus:border-cyan-500/50"
+            />
+          ) : (
+            <h1 className="text-xl font-bold text-white">{user.username}</h1>
+          )}
+
           <div className="flex items-center justify-center gap-2 mt-1">
             {user.isGuest && (
               <span className="px-2 py-0.5 rounded-full bg-white/10 text-white/50 text-xs">Guest</span>
@@ -34,12 +94,50 @@ export default function Profile() {
             <span className="px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 text-xs">
               Level {user.level}
             </span>
+            {badgeEmoji && (
+              <span className="text-sm">{badgeEmoji}</span>
+            )}
           </div>
+
+          {editing ? (
+            <textarea
+              value={editBio}
+              onChange={(e) => setEditBio(e.target.value)}
+              placeholder="Write a short bio..."
+              className="mt-3 w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-cyan-500/50 resize-none h-16"
+            />
+          ) : (
+            user.bio && (
+              <p className="mt-2 text-sm text-white/40 italic">"{user.bio}"</p>
+            )
+          )}
+
           <div className="flex items-center justify-center gap-4 mt-3 text-xs text-white/40">
             <span>🪙 {user.coins} coins</span>
             <span>⚡ {user.xp} XP</span>
           </div>
         </div>
+
+        {editing && ownedAvatars.length > 0 && (
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold text-white/80 mb-2">Select Avatar</h2>
+            <div className="flex gap-2 flex-wrap">
+              {ownedAvatars.map((av) => (
+                <button
+                  key={av.id}
+                  onClick={() => handleEquipAvatar(av.id)}
+                  className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl border transition-all ${
+                    owned.equippedAvatar === av.id
+                      ? "bg-cyan-500/20 border-cyan-500/40"
+                      : "bg-white/5 border-white/10 hover:bg-white/10"
+                  }`}
+                >
+                  {av.emoji}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2 mb-4">
           <StatCard icon={<Gamepad2 className="w-4 h-4" />} label="Games Played" value={stats.totalGames} color="cyan" />

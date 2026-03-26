@@ -1,12 +1,18 @@
 import { useState, useCallback } from "react";
-import { Settings as SettingsIcon, Gift, Layout, Star, Crown, Check, AlertCircle } from "lucide-react";
-import { getSettings, saveSettings, LAYOUT_PRESETS, type LayoutPreset } from "@/stores/settingsStore";
+import { Settings as SettingsIcon, Gift, Layout, Star, Crown, Check, AlertCircle, Palette, Eye, Type } from "lucide-react";
+import { getSettings, saveSettings, applyAccessibilitySettings, LAYOUT_PRESETS, type LayoutPreset, type ThemeVariant, type ColorblindMode, type FontSize } from "@/stores/settingsStore";
 import { redeemCode, getUser, setPremium } from "@/stores/userStore";
 
 interface SettingsProps {
   onLayoutChange: () => void;
   onUserChange: () => void;
 }
+
+const THEME_VARIANTS: { id: ThemeVariant; name: string; description: string; colors: string }[] = [
+  { id: "cyberpunk", name: "Cyberpunk Neon", description: "Animated grid, glowing effects, particles", colors: "from-cyan-500 to-blue-600" },
+  { id: "minimalist", name: "Minimalist Clean", description: "Subtle gradients, smooth transitions", colors: "from-slate-500 to-zinc-600" },
+  { id: "gaming", name: "Dark Gaming", description: "RGB lights, game icons, aggressive design", colors: "from-red-500 via-green-500 to-blue-500" },
+];
 
 export default function Settings({ onLayoutChange, onUserChange }: SettingsProps) {
   const [settings, setSettingsState] = useState(getSettings);
@@ -22,6 +28,36 @@ export default function Settings({ onLayoutChange, onUserChange }: SettingsProps
       onLayoutChange();
     },
     [settings, onLayoutChange]
+  );
+
+  const updateTheme = useCallback(
+    (theme: ThemeVariant) => {
+      const newSettings = { ...settings, theme };
+      saveSettings(newSettings);
+      setSettingsState(newSettings);
+      onLayoutChange();
+    },
+    [settings, onLayoutChange]
+  );
+
+  const updateColorblindMode = useCallback(
+    (colorblindMode: ColorblindMode) => {
+      const newSettings = { ...settings, colorblindMode };
+      saveSettings(newSettings);
+      setSettingsState(newSettings);
+      applyAccessibilitySettings(newSettings);
+    },
+    [settings]
+  );
+
+  const updateFontSize = useCallback(
+    (fontSize: FontSize) => {
+      const newSettings = { ...settings, fontSize };
+      saveSettings(newSettings);
+      setSettingsState(newSettings);
+      applyAccessibilitySettings(newSettings);
+    },
+    [settings]
   );
 
   const handleRedeemCode = useCallback(() => {
@@ -118,6 +154,98 @@ export default function Settings({ onLayoutChange, onUserChange }: SettingsProps
           <div className="mt-2 flex items-center gap-2 text-xs text-white/30">
             <span>🪙 {user.coins} coins</span>
             <span>⚡ {user.xp} XP</span>
+          </div>
+        </section>
+
+        <section className="mb-6">
+          <div className="flex items-center gap-2 mb-3">
+            <Palette className="w-4 h-4 text-pink-400" />
+            <h2 className="text-sm font-semibold text-white/80">Dashboard Theme</h2>
+          </div>
+          <div className="space-y-2">
+            {THEME_VARIANTS.map((theme) => (
+              <button
+                key={theme.id}
+                onClick={() => updateTheme(theme.id)}
+                className={`w-full p-3 rounded-xl text-left transition-all flex items-center gap-3 ${
+                  settings.theme === theme.id
+                    ? "bg-cyan-500/10 border-2 border-cyan-500/40"
+                    : "bg-white/[0.03] border-2 border-transparent hover:bg-white/[0.06]"
+                }`}
+              >
+                <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${theme.colors} flex-shrink-0`} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-white/80">{theme.name}</span>
+                    {settings.theme === theme.id && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                  </div>
+                  <span className="text-xs text-white/30">{theme.description}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="mb-6">
+          <div className="flex items-center gap-2 mb-3">
+            <Eye className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-white/80">Colorblind Mode</h2>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              { id: "none" as ColorblindMode, name: "None", description: "Default colors" },
+              { id: "protanopia" as ColorblindMode, name: "Protanopia", description: "Red-green (red weak)" },
+              { id: "deuteranopia" as ColorblindMode, name: "Deuteranopia", description: "Red-green (green weak)" },
+              { id: "tritanopia" as ColorblindMode, name: "Tritanopia", description: "Blue-yellow" },
+            ]).map((mode) => (
+              <button
+                key={mode.id}
+                onClick={() => updateColorblindMode(mode.id)}
+                className={`p-3 rounded-xl text-left transition-all ${
+                  settings.colorblindMode === mode.id
+                    ? "bg-emerald-500/10 border-2 border-emerald-500/40"
+                    : "bg-white/[0.03] border-2 border-transparent hover:bg-white/[0.06]"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium text-white/80">{mode.name}</span>
+                  {settings.colorblindMode === mode.id && <Check className="w-3.5 h-3.5 text-emerald-400" />}
+                </div>
+                <span className="text-xs text-white/30">{mode.description}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="mb-6">
+          <div className="flex items-center gap-2 mb-3">
+            <Type className="w-4 h-4 text-amber-400" />
+            <h2 className="text-sm font-semibold text-white/80">Font Size</h2>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {([
+              { id: "small" as FontSize, name: "Small", preview: "Aa" },
+              { id: "medium" as FontSize, name: "Medium", preview: "Aa" },
+              { id: "large" as FontSize, name: "Large", preview: "Aa" },
+            ]).map((size) => (
+              <button
+                key={size.id}
+                onClick={() => updateFontSize(size.id)}
+                className={`p-3 rounded-xl text-center transition-all ${
+                  settings.fontSize === size.id
+                    ? "bg-amber-500/10 border-2 border-amber-500/40"
+                    : "bg-white/[0.03] border-2 border-transparent hover:bg-white/[0.06]"
+                }`}
+              >
+                <div className={`font-bold text-white/70 mb-1 ${size.id === "small" ? "text-sm" : size.id === "large" ? "text-2xl" : "text-lg"}`}>
+                  {size.preview}
+                </div>
+                <div className="flex items-center justify-center gap-1">
+                  <span className="text-xs text-white/60">{size.name}</span>
+                  {settings.fontSize === size.id && <Check className="w-3 h-3 text-amber-400" />}
+                </div>
+              </button>
+            ))}
           </div>
         </section>
 

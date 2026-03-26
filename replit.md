@@ -102,15 +102,16 @@ X-Play — a Plato-style gaming platform with 14 mini-games, built with React + 
 - **Sound System** (`src/lib/sounds.ts`): Web Audio API synthesized SFX — no external files. Centralized `SFX` object with tap, click, move, place, capture, flip, match, correct, wrong, roll, throw, hit, strike, spin, tick, win, lose, streak, achievement, eat, reveal, flag, explosion, coinWin, coinLose. Mute toggle persisted in localStorage (`xplay-muted`).
 - **Engagement Design**: Confetti canvas animation on wins (`src/components/Confetti.tsx`), GameOverModal with score count-up, shake-on-loss, trophy/sad emoji, Play Again/Lobby buttons (`src/components/GameOverModal.tsx`). Streak glow animation for trivia 3x+ streaks.
 - **OLED Color Palette**: Background `#050210`, neon cyan accent `#00D9FF`, gradient header glow. All games and lobby use this palette.
-- **Lobby**: OLED dark theme (#050210), compact grid tiles (3 cols mobile, 4 cols desktop), category filters (All, Board, Sport, Party, Puzzle, Arcade). "X-Play" branding with cyan accents. Global mute toggle in header (Volume2/VolumeX icons). Tap sounds on all buttons.
+- **Dashboard Themes** (`src/components/DashboardBackgrounds.tsx`): 3 selectable lobby themes — Cyberpunk Neon (animated grid + particles), Minimalist Clean (gradient shift), Dark Gaming (RGB floating game icons). Theme selection in Settings persisted to localStorage.
+- **Lobby** (`src/pages/Lobby.tsx`): OLED dark theme, animated background based on selected theme, compact grid tiles, category filters (All, Board, Sport, Party, Puzzle, Arcade). Integrated player info bar (level, coins, XP), Daily Challenges section below game grid, pulsing Daily Reward gift button in header.
 - **AI System**: All board game AIs use minimax with alpha-beta pruning. Configurable difficulty (Easy/Medium/Hard) controls search depth. Chess uses piece-square tables for positional evaluation. Reversi uses corner/edge position weights. Checkers supports multi-jump sequences. All AI games show an animated "AI thinking..." spinner during computation.
-- **Settings System**: Every game has a ⚙️ gear icon that opens a settings modal with game-specific options (difficulty, grid size, game mode, speed, etc.).
+- **Settings System**: Every game has a gear icon that opens a settings modal with game-specific options (difficulty, grid size, game mode, speed, etc.).
 - **Games** (14 total, matching user spec):
-  - **Tic Tac Toe** (Board) — 3D X/O vs AI (minimax, 3 difficulty levels, 3×3/4×4/5×5 grid sizes). Touch: tap cells.
+  - **Tic Tac Toe** (Board) — 3D X/O vs AI (minimax, 3 difficulty levels, 3x3/4x4/5x5 grid sizes). Touch: tap cells.
   - **Chess** (Board) — 2D chess with all rules, unicode pieces, AI with minimax+alpha-beta+PST (depth 2/3/4), 3 difficulty levels (Easy/Medium/Hard). Touch: tap to select/move.
   - **Checkers** (Board) — 3D checkers vs AI with minimax (multi-jump sequences + king positioning, depth 1-5), 3 difficulty levels. Touch: tap pieces/squares.
   - **Connect 4** (Board) — 3D disc-drop vs AI with minimax alpha-beta (threat detection, center preference, depth 2-6), 3 difficulty levels. Touch: tap columns.
-  - **Memory** (Party) — 3D card matching (4×4/6×6/8×8 grid sizes). Touch: tap cards.
+  - **Memory** (Party) — 3D card matching (4x4/6x6/8x8 grid sizes). Touch: tap cards.
   - **Trivia** (Party) — 10-question quiz, 15s timer, 20 questions pool, streak scoring.
   - **Bowling** (Sport) — aim slider + power bar, 10 frames, AI opponent scoring, lane width settings.
   - **Darts** (Sport) — 3D dartboard with crosshair, Classic/501/301 game modes vs AI. Touch: aim + tap to throw.
@@ -118,17 +119,25 @@ X-Play — a Plato-style gaming platform with 14 mini-games, built with React + 
   - **Minesweeper** (Puzzle) — classic minesweeper, 3 difficulty levels. Touch: tap to reveal, right-click to flag.
   - **Snake** (Arcade) — 3D snake with growing tail, speed settings, wall-wrap toggle. Touch: DPad.
   - **Ludo** (Party) — 4-player (3 AI), dice rolling, token movement, captures.
-  - **Würfelspiel** (Party) — dice roll-or-hold game with CSS tumbling dice animation, first to 100, AI opponent.
+  - **Wurfelspiel** (Party) — dice roll-or-hold game with CSS tumbling dice animation, first to 100, AI opponent.
   - **Roulette** (Party) — spinning wheel with rAF-based smooth physics + ball animation, coin-based betting.
 - **Touch Controls** (`src/components/game/TouchControls.tsx`): VirtualJoystick, DPad, ActionButton — auto-detect touch devices.
-- **Game Settings** (`src/components/GameSettings.tsx`): Shared settings modal (gear icon) for per-game rules/difficulty. Used by Chess, Connect4, Checkers, Reversi. Supports select and toggle options with dark-themed UI.
+- **Game Settings** (`src/components/GameSettings.tsx`): Shared settings modal (gear icon) for per-game rules/difficulty.
 - **AI Lifecycle**: All AI games use `useRef` timeout tracking + `mountedRef` pattern to prevent race conditions and state updates after unmount/restart.
 - **Lazy Loading**: Each game is lazy-loaded via `React.lazy()` with `ErrorBoundary` for fast initial load.
-- **Sidebar Navigation** (`src/components/AppSidebar.tsx`): Slide-in sidebar with hamburger trigger. Sections: Home, Rankings, Profile, Settings, Premium.
-- **User System** (`src/stores/userStore.ts`): Guest access (auto-created), login/signup (localStorage-based), "stay logged in" toggle, premium badge, bonus code redemption (10 hardcoded codes).
+- **Sidebar Navigation** (`src/components/AppSidebar.tsx`): Slide-in sidebar with hamburger trigger. Sections: Home, Rankings, Profile, Analytics, Shop, Battle Pass, Stories, Settings, Premium. Shows equipped avatar emoji + coin count.
+- **User System** (`src/stores/userStore.ts`): Guest access (auto-created), login/signup (localStorage-based), "stay logged in" toggle, premium badge, bonus code redemption (10 hardcoded codes), bio field.
+- **Daily Rewards** (`src/components/DailyRewards.tsx`, `src/stores/dailyStore.ts`): 7-day login reward cycle with escalating coins/XP (50/75/100/150/200/300/500). Streak resets on missed day. Claim modal with animated day cards.
+- **Daily Challenges** (`src/components/DailyChallenges.tsx`): 3 rotating challenges per day (seeded by date). Types: wins, games, score, streak. Progress bars with claim button. Rewards: coins + XP.
+- **Cosmetics Shop** (`src/pages/Shop.tsx`, `src/stores/shopStore.ts`): 25 items across 3 categories (avatars, badges, emotes). 4 rarity tiers (common/rare/epic/legendary). Purchase with coins. Equip avatars and badges. Shows on profile and sidebar.
+- **Battle Pass** (`src/pages/BattlePass.tsx`, `src/stores/battlePassStore.ts`): 10-level seasonal progression. Free + Premium tiers. XP earned from gameplay auto-advances levels. Claimable rewards (coins, XP, avatars, badges, emotes). Premium upgrade button.
+- **Story Library** (`src/pages/StoryLibrary.tsx`): 12 stories across 4 categories (Fantasy, Sci-Fi, Adventure, Mystery). Full story text with category filter, difficulty, rating.
+- **Story Player** (`src/pages/StoryPlayer.tsx`): Text-to-Speech using browser SpeechSynthesis API. Word-by-word highlighting during playback. Speed control (0.75x-1.5x). Voice selection dropdown. Skip forward/back 20 words. Progress bar.
+- **Analytics** (`src/pages/Analytics.tsx`): Personal stats dashboard — total games, win rate, recent form, total score. Win rate by game (bar chart). Games played distribution. Uses gameStore history data.
+- **Enhanced Profile** (`src/pages/Profile.tsx`): Editable username + bio. Avatar picker (from owned shop items). Equipped badge display. Stats, achievements, recent games.
 - **Rankings/Leaderboard** (`src/pages/Rankings.tsx`): Top players per game and overall, user rank highlighted, win streaks, fake bot entries to fill leaderboard.
-- **Profile** (`src/pages/Profile.tsx`): Stats (games played, wins, losses, win rate, favorite game, streak), 10 achievements, recent games list.
-- **Settings** (`src/pages/Settings.tsx`): Premium toggle (placeholder UI), bonus code input, 10 dashboard layout presets.
-- **Score Tracking** (`src/stores/gameStore.ts`): Game results saved to localStorage on each game exit (score, win/loss, date). Updates leaderboard and profile.
-- **Dashboard Layouts** (`src/stores/settingsStore.ts`): 10 presets (default-grid, compact-grid, large-cards, list-view, two-col, four-col, icon-only, minimal, detailed, cozy) with different card styles.
+- **Settings** (`src/pages/Settings.tsx`): Premium toggle (placeholder UI), bonus code input, dashboard theme selector (Cyberpunk/Minimalist/Gaming), colorblind mode (None/Protanopia/Deuteranopia/Tritanopia), font size adjustment (Small/Medium/Large), 10 dashboard layout presets.
+- **Accessibility** (`src/stores/settingsStore.ts`): Colorblind mode via SVG feColorMatrix filters applied to document root. Font size scaling (0.875x/1x/1.15x) applied to root element. Settings persisted in localStorage and applied on app mount.
+- **Score Tracking** (`src/stores/gameStore.ts`): Game results saved to localStorage on each game exit (score, win/loss, date). Updates leaderboard, profile, daily challenges (including win streak tracking), and battle pass XP.
+- **Dashboard Layouts** (`src/stores/settingsStore.ts`): 10 presets (default-grid, compact-grid, large-cards, list-view, two-col, four-col, icon-only, minimal, detailed, cozy) with different card styles. Theme variant (cyberpunk/minimalist/gaming).
 - **Login** (`src/pages/Login.tsx`): Login/signup modal with "stay logged in" checkbox, localStorage-based auth.

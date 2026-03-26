@@ -13,6 +13,7 @@ export interface UserData {
   level: number;
   createdAt: string;
   redeemedCodes: string[];
+  bio?: string;
 }
 
 function generateId(): string {

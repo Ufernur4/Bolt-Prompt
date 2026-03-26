@@ -1,10 +1,14 @@
 import { useState, useMemo, useCallback } from "react";
 import {
   Grid3X3, Crown, Circle, Palette, Brain, Trophy, Crosshair, Disc,
-  Bomb, Bug, Dice5, Target, Zap, Users, Volume2, VolumeX,
+  Bomb, Bug, Dice5, Target, Zap, Users, Volume2, VolumeX, Gift,
 } from "lucide-react";
-import { getLayoutConfig, type LayoutConfig } from "@/stores/settingsStore";
+import { getLayoutConfig, getSettings, type LayoutConfig } from "@/stores/settingsStore";
 import { SFX, isMuted, toggleMute } from "@/lib/sounds";
+import { DashboardBackground } from "@/components/DashboardBackgrounds";
+import DailyChallenges from "@/components/DailyChallenges";
+import { getDailyData } from "@/stores/dailyStore";
+import { getUser } from "@/stores/userStore";
 
 interface GameInfo {
   id: string;
@@ -36,6 +40,8 @@ const CATEGORIES = ["All", "Board", "Sport", "Party", "Puzzle", "Arcade"];
 interface LobbyProps {
   onSelectGame: (id: string) => void;
   layoutKey?: number;
+  onShowDailyReward: () => void;
+  onUserChange: () => void;
 }
 
 function GameCardDefault({ game, onClick }: { game: GameInfo; onClick: () => void }) {
@@ -151,11 +157,14 @@ function renderGameCard(game: GameInfo, layout: LayoutConfig, onClick: () => voi
   return <Card key={game.id} game={game} onClick={onClick} />;
 }
 
-export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
+export default function Lobby({ onSelectGame, layoutKey, onShowDailyReward, onUserChange }: LobbyProps) {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const layout = useMemo(() => getLayoutConfig(), [layoutKey]);
+  const settings = useMemo(() => getSettings(), [layoutKey]);
   const [muted, setMuted] = useState(isMuted());
-  const [pressedId, setPressedId] = useState<string | null>(null);
+  const user = useMemo(() => getUser(), [layoutKey]);
+  const dailyData = useMemo(() => getDailyData(), []);
+  const canClaimReward = dailyData.lastClaimedDay < dailyData.loginStreak;
 
   const filteredGames = selectedCategory === "All" ? GAMES : GAMES.filter((g) => g.category === selectedCategory);
 
@@ -166,11 +175,7 @@ export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
 
   const handleGameSelect = useCallback((id: string) => {
     SFX.click();
-    setPressedId(id);
-    setTimeout(() => {
-      setPressedId(null);
-      onSelectGame(id);
-    }, 150);
+    setTimeout(() => onSelectGame(id), 150);
   }, [onSelectGame]);
 
   const handleMuteToggle = useCallback(() => {
@@ -180,10 +185,10 @@ export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#050210]">
-      <div className="hero-gradient absolute inset-x-0 top-0 h-64 pointer-events-none" />
+    <div className="min-h-screen bg-[#050210] relative overflow-hidden">
+      <DashboardBackground variant={settings.theme || "cyberpunk"} />
 
-      <header className="border-b border-white/5 sticky top-0 z-20 bg-[#050210]/90 backdrop-blur-md">
+      <header className="border-b border-white/5 sticky top-0 z-20 bg-[#050210]/80 backdrop-blur-md">
         <div className="max-w-lg mx-auto px-3 py-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2 pl-10">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00D9FF] to-[#8b5cf6] flex items-center justify-center animate-glow-pulse">
@@ -197,12 +202,17 @@ export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
               className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors active:scale-90"
               aria-label={muted ? "Unmute" : "Mute"}
             >
-              {muted ? (
-                <VolumeX className="w-4 h-4 text-white/40" />
-              ) : (
-                <Volume2 className="w-4 h-4 text-[#00D9FF]" />
-              )}
+              {muted ? <VolumeX className="w-4 h-4 text-white/40" /> : <Volume2 className="w-4 h-4 text-[#00D9FF]" />}
             </button>
+            {canClaimReward && (
+              <button
+                onClick={onShowDailyReward}
+                className="p-1.5 rounded-lg bg-yellow-500/10 hover:bg-yellow-500/20 transition-colors animate-pulse border border-yellow-500/20"
+                aria-label="Daily Reward"
+              >
+                <Gift className="w-4 h-4 text-yellow-400" />
+              </button>
+            )}
             <div className="flex items-center gap-1">
               <Users className="w-3.5 h-3.5" />
               <span>2.4k</span>
@@ -216,7 +226,7 @@ export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
       </header>
 
       <main className="max-w-lg mx-auto px-3 py-4 relative">
-        <div className="flex items-center gap-1.5 mb-4 overflow-x-auto pb-1 scrollbar-hide">
+        <div className="flex items-center gap-1.5 mb-3 overflow-x-auto pb-1 scrollbar-hide">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -232,9 +242,24 @@ export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
           ))}
         </div>
 
-        <div className={`grid ${layout.gridCols} gap-2.5`}>
+        {!user.isGuest && (
+          <div className="mb-3 p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-white/70">{user.username}</span>
+              <span className="text-xs text-cyan-400">Lv.{user.level}</span>
+            </div>
+            <div className="flex items-center gap-3 text-xs text-white/40">
+              <span>🪙 {user.coins}</span>
+              <span>⚡ {user.xp} XP</span>
+            </div>
+          </div>
+        )}
+
+        <div className={`grid ${layout.gridCols} gap-2.5 mb-4`}>
           {filteredGames.map((game) => renderGameCard(game, layout, () => handleGameSelect(game.id)))}
         </div>
+
+        <DailyChallenges onUserChange={onUserChange} />
       </main>
     </div>
   );
