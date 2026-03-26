@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import {
   Users, Wifi, WifiOff, Copy, Check, Play, ArrowLeft, Loader,
-  Grid3X3, Circle, Crown, Disc,
+  Grid3X3, Circle,
 } from "lucide-react";
 import { mpClient, type GameId, type MPStatus } from "@/stores/multiplayerStore";
 import { getUser } from "@/stores/userStore";
@@ -23,9 +23,6 @@ interface OnlineGame {
 const ONLINE_GAMES: OnlineGame[] = [
   { id: "tictactoe", name: "Tic Tac Toe", icon: <Grid3X3 className="w-5 h-5" />, color: "from-rose-500 to-red-600", players: "2 Spieler" },
   { id: "connect4", name: "Connect 4", icon: <Circle className="w-5 h-5" />, color: "from-yellow-500 to-amber-600", players: "2 Spieler" },
-  { id: "chess", name: "Chess", icon: <Crown className="w-5 h-5" />, color: "from-amber-500 to-orange-600", players: "2 Spieler" },
-  { id: "checkers", name: "Checkers", icon: <Disc className="w-5 h-5" />, color: "from-red-500 to-rose-600", players: "2 Spieler" },
-  { id: "reversi", name: "Reversi", icon: <Disc className="w-5 h-5" />, color: "from-green-500 to-emerald-600", players: "2 Spieler" },
 ];
 
 type LobbyTab = "create" | "join";
@@ -44,12 +41,14 @@ export default function MultiplayerLobby({ onStartGame, onBack }: MultiplayerLob
   mpClient.playerName = user.username;
 
   useEffect(() => {
+    let launched = false;
     const unsub = mpClient.subscribe((msg) => {
       const type = msg.type as string;
       if (type === "__STATUS__") {
         const s = msg.status as MPStatus;
         setStatus(s);
-        if (s === "playing" && mpClient.room) {
+        if (s === "playing" && mpClient.room && !launched) {
+          launched = true;
           SFX.achievement();
           setOpponentName(mpClient.room.opponentName);
           setTimeout(() => onStartGame(mpClient.room!.gameId), 800);
@@ -61,11 +60,6 @@ export default function MultiplayerLobby({ onStartGame, onBack }: MultiplayerLob
       if (type === "ERROR") {
         setError(msg.message as string);
         setConnecting(false);
-      }
-      if (type === "PLAYER_JOINED") {
-        setOpponentName(msg.playerName as string);
-        SFX.achievement();
-        setTimeout(() => onStartGame(mpClient.room!.gameId), 800);
       }
     });
 

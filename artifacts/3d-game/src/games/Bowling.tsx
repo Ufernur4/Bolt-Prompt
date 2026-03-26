@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { ArrowLeft, Settings as SettingsIcon } from "lucide-react";
 import { SFX } from "@/lib/sounds";
 import GameOverModal from "@/components/GameOverModal";
 
@@ -35,6 +36,72 @@ function calculateScore(frames: { rolls: number[] }[]): number {
   return total;
 }
 
+function BowlingPin({ x, y, standing, fallen }: { x: number; y: number; standing: boolean; fallen: boolean }) {
+  return (
+    <div
+      className={`absolute transition-all duration-500 ${standing ? "scale-100" : fallen ? "scale-0 rotate-[60deg]" : "scale-0"}`}
+      style={{ left: `${x}%`, top: `${y}%`, transform: "translate(-50%, -50%)" }}
+    >
+      <div className="relative" style={{ width: 18, height: 36 }}>
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[16px] h-[14px] rounded-b-[50%] bg-gradient-to-b from-[#f0f0f0] to-[#d8d8d8]"
+          style={{ boxShadow: "0 2px 4px rgba(0,0,0,0.3)" }}
+        />
+        <div className="absolute bottom-[12px] left-1/2 -translate-x-1/2 w-[8px] h-[8px] bg-gradient-to-b from-[#e8e8e8] to-[#d0d0d0] rounded-sm" />
+        <div className="absolute top-[4px] left-1/2 -translate-x-1/2 w-[12px] h-[12px] rounded-full bg-gradient-to-br from-white to-[#e0e0e0]"
+          style={{ boxShadow: "inset 0 -2px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.2)" }}
+        />
+        <div className="absolute top-[2px] left-1/2 -translate-x-1/2 w-[14px] h-[4px] rounded-full bg-gradient-to-r from-transparent via-[#DC2626] to-transparent opacity-90" />
+        <div className="absolute top-[6px] left-1/2 -translate-x-1/2 w-[13px] h-[3px] rounded-full bg-gradient-to-r from-transparent via-[#DC2626] to-transparent opacity-70" />
+      </div>
+    </div>
+  );
+}
+
+function Scoreboard({ frames, currentFrame, gameOver }: { frames: { rolls: number[] }[]; currentFrame: number; gameOver: boolean }) {
+  return (
+    <div className="flex gap-[2px] justify-center px-2 overflow-x-auto">
+      {Array.from({ length: 10 }).map((_, i) => {
+        const f = frames[i];
+        const isCurrent = i === currentFrame && !gameOver;
+        const r1 = f?.rolls[0];
+        const r2 = f?.rolls[1];
+        const isStrike = r1 === 10;
+        const isSpare = !isStrike && r1 !== undefined && r2 !== undefined && r1 + r2 === 10;
+
+        return (
+          <div key={i}
+            className={`flex flex-col items-center min-w-[28px] rounded-md overflow-hidden text-[9px] font-bold ${
+              isCurrent
+                ? "bg-amber-500/20 border border-amber-500/40"
+                : f
+                  ? "bg-white/10 border border-white/10"
+                  : "bg-white/[0.03] border border-white/[0.05]"
+            }`}
+          >
+            <div className="text-white/30 text-[7px] w-full text-center py-0.5 bg-black/20">{i + 1}</div>
+            <div className="flex gap-px py-0.5 px-0.5">
+              {f ? (
+                <>
+                  <span className={`w-3 text-center ${isStrike ? "text-amber-400" : "text-white/70"}`}>
+                    {isStrike ? "X" : r1 === 0 ? "-" : r1}
+                  </span>
+                  {!isStrike && r2 !== undefined && (
+                    <span className={`w-3 text-center ${isSpare ? "text-cyan-400" : "text-white/70"}`}>
+                      {isSpare ? "/" : r2 === 0 ? "-" : r2}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-white/20 w-3 text-center">-</span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Bowling({ onBack }: { onBack: () => void }) {
   const [aimX, setAimX] = useState(50);
   const [power, setPower] = useState(0);
@@ -44,13 +111,14 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
   const [frames, setFrames] = useState<{ rolls: number[] }[]>([]);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [rollInFrame, setRollInFrame] = useState(0);
-  const [message, setMessage] = useState("Ziele und tippe zum Starten");
+  const [message, setMessage] = useState("");
   const [gameOver, setGameOver] = useState(false);
   const [aiScore, setAiScore] = useState(0);
   const [ballY, setBallY] = useState(100);
   const [ballX, setBallX] = useState(50);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
+  const [showStrike, setShowStrike] = useState(false);
   const powerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const powerDir = useRef(1);
   const ballAnimRef = useRef<number | null>(null);
@@ -101,15 +169,11 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       setBallY(90 - eased * 85);
-
       const curve = (targetX - 50) * 0.002 * elapsed;
       setBallX(targetX + curve * (1 - eased));
 
-      if (progress < 1) {
-        ballAnimRef.current = requestAnimationFrame(animate);
-      } else {
-        resolvePins(targetX, power);
-      }
+      if (progress < 1) ballAnimRef.current = requestAnimationFrame(animate);
+      else resolvePins(targetX, power);
     };
     ballAnimRef.current = requestAnimationFrame(animate);
   }, [phase, power, aimX]);
@@ -129,11 +193,7 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
       const [px, py] = PIN_POSITIONS[i];
       const dist = Math.sqrt(Math.pow(px - hitCenter, 2) + Math.pow(py * 0.3, 2));
       const hitChance = accuracy * Math.max(0, 1 - dist * 0.22) + 0.05;
-      if (Math.random() < hitChance) {
-        newPins[i] = false;
-        fallen.push(i);
-        knocked++;
-      }
+      if (Math.random() < hitChance) { newPins[i] = false; fallen.push(i); knocked++; }
     }
 
     setPins(newPins);
@@ -150,9 +210,13 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
     newFrames[currentFrame].rolls.push(knocked);
     setFrames(newFrames);
 
-    if (isStrike) { setMessage("STRIKE! 🎳🔥"); SFX.strike(); }
-    else if (isSpare) { setMessage("SPARE! 🎯"); SFX.achievement(); }
-    else if (knocked > 0) setMessage(`${knocked} Pins getroffen!`);
+    if (isStrike) {
+      setMessage("STRIKE!");
+      setShowStrike(true);
+      setTimeout(() => setShowStrike(false), 1500);
+      SFX.strike();
+    } else if (isSpare) { setMessage("SPARE!"); SFX.achievement(); }
+    else if (knocked > 0) setMessage(`${knocked} Pin${knocked > 1 ? "s" : ""} getroffen!`);
     else setMessage("Daneben!");
 
     setPhase("result");
@@ -161,44 +225,23 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
       if (!mountedRef.current) return;
       setFallenPins([]);
       setBallY(100);
+      setMessage("");
 
       if (currentFrame >= 9) {
         const rolls = newFrames[9]?.rolls || [];
         const total = rolls.reduce((a, b) => a + b, 0);
-        if (rolls.length === 1 && isStrike) {
-          setPins(Array(10).fill(true));
-          setRollInFrame(1);
-          setPhase("aim");
-          setMessage("Bonuswurf!");
-          return;
-        }
-        if (rolls.length === 2 && total >= 10) {
-          setPins(Array(10).fill(true));
-          setRollInFrame(2);
-          setPhase("aim");
-          setMessage("Letzter Bonuswurf!");
-          return;
-        }
+        if (rolls.length === 1 && isStrike) { setPins(Array(10).fill(true)); setRollInFrame(1); setPhase("aim"); return; }
+        if (rolls.length === 2 && total >= 10) { setPins(Array(10).fill(true)); setRollInFrame(2); setPhase("aim"); return; }
         if (rolls.length >= 2 && total < 10) { finishGame(newFrames); return; }
         if (rolls.length >= 3) { finishGame(newFrames); return; }
       }
 
       if (isStrike && currentFrame < 9) {
-        setPins(Array(10).fill(true));
-        setCurrentFrame(f => f + 1);
-        setRollInFrame(0);
-        setPhase("aim");
-        setMessage("Nächstes Frame!");
+        setPins(Array(10).fill(true)); setCurrentFrame(f => f + 1); setRollInFrame(0); setPhase("aim");
       } else if (rollInFrame >= 1 && currentFrame < 9) {
-        setPins(Array(10).fill(true));
-        setCurrentFrame(f => f + 1);
-        setRollInFrame(0);
-        setPhase("aim");
-        setMessage("Nächstes Frame!");
+        setPins(Array(10).fill(true)); setCurrentFrame(f => f + 1); setRollInFrame(0); setPhase("aim");
       } else {
-        setRollInFrame(1);
-        setPhase("aim");
-        setMessage("Zweiter Wurf!");
+        setRollInFrame(1); setPhase("aim");
       }
     }, 1500);
   };
@@ -221,154 +264,243 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
   const restart = () => {
     if (powerRef.current) clearInterval(powerRef.current);
     if (ballAnimRef.current) cancelAnimationFrame(ballAnimRef.current);
-    setAimX(50);
-    setPower(0);
-    setPhase("aim");
-    setPins(Array(10).fill(true));
-    setFallenPins([]);
-    setFrames([]);
-    setCurrentFrame(0);
-    setRollInFrame(0);
-    setMessage("Ziele und tippe zum Starten");
-    setGameOver(false);
-    setAiScore(0);
-    setBallY(100);
-    setBallX(50);
+    setAimX(50); setPower(0); setPhase("aim"); setPins(Array(10).fill(true));
+    setFallenPins([]); setFrames([]); setCurrentFrame(0); setRollInFrame(0);
+    setMessage(""); setGameOver(false); setAiScore(0); setBallY(100); setBallX(50);
   };
 
   const finalScore = calculateScore(frames);
 
   return (
-    <div className="w-full min-h-screen bg-[#050210] flex flex-col items-center overflow-hidden">
-      <div className="w-full px-3 py-3 flex items-center justify-between z-10">
-        <div className="flex gap-2">
-          <button onClick={onBack} className="px-3 py-1.5 bg-white/10 rounded-lg text-white text-xs font-medium active:scale-95">Zurück</button>
-          <button onClick={() => setSettingsOpen(true)} className="px-2 py-1.5 bg-white/10 rounded-lg text-white text-xs">⚙️</button>
+    <div className="w-full h-screen flex flex-col overflow-hidden" style={{ background: "#1a0e05" }}>
+      <div className="relative z-10 flex items-center justify-between px-3 py-2"
+        style={{
+          background: "linear-gradient(180deg, rgba(60,40,20,0.95) 0%, rgba(30,20,10,0.9) 100%)",
+          borderBottom: "2px solid rgba(200,160,80,0.3)",
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <button onClick={onBack} className="p-1.5 rounded-full bg-black/40 text-white/80 hover:text-white active:scale-90 transition-all">
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-1.5">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-white text-xs font-black shadow-lg">
+              {score}
+            </div>
+            <span className="text-white/60 text-[10px]">Du</span>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <span className="px-2 py-1 bg-white/10 rounded-lg text-[#00D9FF] text-xs font-bold">Punkte: {score}</span>
-          <span className="px-2 py-1 bg-white/10 rounded-lg text-white/60 text-xs">Frame {Math.min(currentFrame + 1, 10)}/10</span>
+
+        <Scoreboard frames={frames} currentFrame={currentFrame} gameOver={gameOver} />
+
+        <div className="flex items-center gap-2">
+          <div className="text-right">
+            <div className="text-amber-400/60 text-[10px] font-bold">FRAME</div>
+            <div className="text-white font-black text-sm">{Math.min(currentFrame + 1, 10)}/10</div>
+          </div>
+          <button onClick={() => setSettingsOpen(true)} className="p-1.5 rounded-full bg-black/40 text-white/80 hover:text-white active:scale-90 transition-all">
+            <SettingsIcon className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center w-full relative" style={{ perspective: "800px" }}>
-        <div
-          className="relative w-48 overflow-hidden rounded-t-xl"
+      <div className="flex-1 flex flex-col items-center justify-end relative overflow-hidden" style={{ perspective: "900px" }}>
+        <div className="absolute inset-0"
           style={{
-            height: "55vh",
-            maxHeight: 420,
-            transform: "rotateX(12deg)",
+            background: `
+              radial-gradient(ellipse at 50% 0%, rgba(200,160,80,0.15) 0%, transparent 50%),
+              linear-gradient(180deg, #2a1a0a 0%, #1a0e05 100%)
+            `,
+          }}
+        />
+
+        <div className="absolute top-0 left-0 right-0 h-[25%] z-[1]"
+          style={{
+            background: `
+              linear-gradient(180deg, #3a2815 0%, #2a1a0a 60%, transparent 100%),
+              repeating-linear-gradient(0deg, transparent 0px, rgba(0,0,0,0.1) 2px, transparent 4px)
+            `,
+          }}
+        >
+          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[55%] h-[80%]"
+            style={{
+              background: "radial-gradient(ellipse at 50% 100%, rgba(255,200,100,0.15) 0%, transparent 70%)",
+            }}
+          />
+        </div>
+
+        <div
+          className="relative w-[55%] max-w-[260px] z-[2]"
+          style={{
+            height: "68vh",
+            maxHeight: 550,
+            transform: "rotateX(15deg)",
             transformOrigin: "bottom center",
           }}
         >
-          <div className="absolute inset-0 bg-gradient-to-b from-[#8B6914] via-[#A0782C] to-[#C49A3C] rounded-t-xl" />
+          <div className="absolute inset-0 rounded-t-lg overflow-hidden"
+            style={{
+              background: `
+                repeating-linear-gradient(90deg, 
+                  #C49A3C 0px, #B8892E 3px, #C49A3C 6px, #D4A84A 9px, 
+                  #C49A3C 12px, #B08020 15px, #C49A3C 18px
+                ),
+                linear-gradient(180deg, #A0782C 0%, #C49A3C 30%, #D4A84A 60%, #C49A3C 100%)
+              `,
+              backgroundBlendMode: "multiply",
+            }}
+          />
 
-          <div className="absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-[#5a3e0a] to-[#8B6914]" />
-          <div className="absolute inset-y-0 right-0 w-3 bg-gradient-to-l from-[#5a3e0a] to-[#8B6914]" />
+          <div className="absolute inset-0"
+            style={{
+              background: `
+                linear-gradient(180deg, rgba(0,0,0,0.3) 0%, transparent 15%, transparent 85%, rgba(0,0,0,0.1) 100%)
+              `,
+            }}
+          />
 
-          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-[#6b5020]/30" style={{ transform: "translateX(-50%)" }} />
-          <div className="absolute left-1/4 top-0 bottom-0 w-px bg-[#6b5020]/15" />
-          <div className="absolute left-3/4 top-0 bottom-0 w-px bg-[#6b5020]/15" />
+          <div className="absolute inset-y-0 left-0 w-[10%]"
+            style={{ background: "linear-gradient(90deg, #3a2510 0%, #5a3e1a 40%, #8B6914 100%)" }}
+          />
+          <div className="absolute inset-y-0 right-0 w-[10%]"
+            style={{ background: "linear-gradient(270deg, #3a2510 0%, #5a3e1a 40%, #8B6914 100%)" }}
+          />
 
-          <div className="absolute top-[25%] left-[30%] w-1 h-1 rounded-full bg-[#5a3e0a]/40" />
-          <div className="absolute top-[25%] left-[50%] w-1 h-1 rounded-full bg-[#5a3e0a]/40" />
-          <div className="absolute top-[25%] left-[70%] w-1 h-1 rounded-full bg-[#5a3e0a]/40" />
-          <div className="absolute top-[30%] left-[40%] w-1 h-1 rounded-full bg-[#5a3e0a]/40" />
-          <div className="absolute top-[30%] left-[50%] w-1 h-1 rounded-full bg-[#5a3e0a]/40" />
-          <div className="absolute top-[30%] left-[60%] w-1 h-1 rounded-full bg-[#5a3e0a]/40" />
-          <div className="absolute top-[35%] left-[45%] w-1 h-1 rounded-full bg-[#5a3e0a]/40" />
+          <div className="absolute left-1/2 top-0 bottom-0 w-[1px] bg-[#8B6914]/20" style={{ transform: "translateX(-50%)" }} />
 
-          {PIN_POSITIONS.map(([px, py], i) => {
-            const isFallen = fallenPins.includes(i);
-            return (
-              <div
-                key={i}
-                className={`absolute transition-all duration-500 ${
-                  pins[i]
-                    ? "scale-100"
-                    : isFallen
-                      ? "scale-0 opacity-0 rotate-45"
-                      : "scale-0 opacity-0"
-                }`}
-                style={{
-                  left: `${50 + px * 8}%`,
-                  top: `${6 + py * 5}%`,
-                  transform: "translate(-50%, -50%)",
-                }}
-              >
-                <div className="w-4 h-6 relative">
-                  <div className="absolute bottom-0 w-4 h-3 bg-white rounded-b-full shadow-sm" />
-                  <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1.5 h-3 bg-white rounded-t-full" />
-                  <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-1.5 bg-red-500 rounded-full" style={{ top: 2 }} />
-                </div>
-              </div>
-            );
-          })}
+          {[30, 35, 40, 45, 50].map((top, i) => (
+            <div key={i} className="absolute left-1/2 -translate-x-1/2" style={{ top: `${top}%` }}>
+              <svg width="40" height="12" viewBox="0 0 40 12">
+                <polygon points="20,0 8,12 32,12" fill={`rgba(90,60,20,${0.2 + i * 0.05})`} />
+              </svg>
+            </div>
+          ))}
+
+          <div className="absolute top-[2%] left-1/2 -translate-x-1/2 w-[75%] h-[3px] bg-black/20 rounded-full" />
+
+          {PIN_POSITIONS.map(([px, py], i) => (
+            <BowlingPin
+              key={i}
+              x={50 + px * 7}
+              y={5 + py * 4.5}
+              standing={pins[i]}
+              fallen={fallenPins.includes(i)}
+            />
+          ))}
 
           <div
-            className={`absolute transition-all ${phase === "rolling" ? "duration-75" : "duration-200"}`}
+            className={`absolute z-10 transition-all ${phase === "rolling" ? "duration-75" : "duration-200"}`}
             style={{
               left: `${phase === "rolling" ? ballX : aimX}%`,
               bottom: `${100 - ballY}%`,
               transform: "translate(-50%, 50%)",
             }}
           >
-            <div className="w-5 h-5 rounded-full bg-gradient-to-br from-[#00D9FF] to-[#0080aa] shadow-lg shadow-[#00D9FF]/40">
-              <div className="absolute top-1 left-1.5 w-1 h-1 rounded-full bg-[#005a7a]" />
-              <div className="absolute top-2 left-0.5 w-1 h-1 rounded-full bg-[#005a7a]" />
+            <div className="w-7 h-7 rounded-full relative"
+              style={{
+                background: `
+                  radial-gradient(circle at 35% 35%, #ff6b9d, #e91e63 40%, #880e4f 80%, #4a0028 100%)
+                `,
+                boxShadow: "0 3px 8px rgba(0,0,0,0.5), inset 0 -2px 4px rgba(0,0,0,0.3), inset 0 2px 4px rgba(255,255,255,0.2)",
+              }}
+            >
+              <div className="absolute top-[4px] left-[6px] w-[3px] h-[3px] rounded-full bg-[#4a0028]" />
+              <div className="absolute top-[8px] left-[3px] w-[3px] h-[3px] rounded-full bg-[#4a0028]" />
+              <div className="absolute top-[6px] left-[10px] w-[3px] h-[3px] rounded-full bg-[#4a0028]" />
+              <div className="absolute top-[2px] left-[8px] w-[4px] h-[3px] rounded-full bg-white/25" />
             </div>
           </div>
         </div>
 
-        <div className="w-48 mt-4">
-          <p className="text-white/40 text-[10px] text-center mb-1">Zielrichtung</p>
-          <input
-            type="range" min="15" max="85" value={aimX}
-            onChange={e => setAimX(Number(e.target.value))}
-            className="w-full accent-[#00D9FF]"
-            disabled={phase !== "aim"}
-          />
-        </div>
+        {showStrike && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+            <div className="text-6xl font-black text-amber-400 animate-bounce" style={{
+              textShadow: "0 0 20px rgba(251,191,36,0.6), 0 0 40px rgba(251,191,36,0.3), 0 4px 8px rgba(0,0,0,0.5)"
+            }}>
+              STRIKE!
+            </div>
+          </div>
+        )}
 
-        {phase === "power" && (
-          <div className="w-48 mt-2">
-            <div className="h-3 bg-white/10 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-green-400 via-yellow-400 to-red-500 rounded-full transition-all duration-75"
-                style={{ width: `${power}%` }}
+        {message && !showStrike && (
+          <div className="absolute top-[40%] left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+            <div className={`px-6 py-3 rounded-2xl font-black text-lg shadow-xl ${
+              message.includes("SPARE")
+                ? "bg-gradient-to-r from-cyan-500 to-blue-500 text-white"
+                : message.includes("Daneben")
+                  ? "bg-red-500/80 text-white"
+                  : "bg-black/60 backdrop-blur-md text-amber-400"
+            }`}>
+              {message}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="relative z-10 px-4 pb-4 pt-2"
+        style={{
+          background: "linear-gradient(180deg, transparent 0%, rgba(30,20,10,0.95) 30%)",
+        }}
+      >
+        {phase === "aim" && (
+          <div className="mb-2">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-amber-400/60 text-[10px] font-bold uppercase tracking-wider">Zielrichtung</span>
+              <span className="text-white/30 text-[10px]">Wurf {rollInFrame + 1}</span>
+            </div>
+            <div className="relative h-8 bg-black/30 rounded-full overflow-hidden border border-white/10">
+              <div className="absolute inset-0 bg-gradient-to-r from-red-500/20 via-green-500/20 to-red-500/20" />
+              <div className="absolute top-0 bottom-0 w-[3px] bg-amber-400 rounded-full shadow-[0_0_8px_rgba(251,191,36,0.5)]"
+                style={{ left: `${aimX}%`, transform: "translateX(-50%)" }}
+              />
+              <input
+                type="range" min="15" max="85" value={aimX}
+                onChange={e => setAimX(Number(e.target.value))}
+                className="absolute inset-0 w-full opacity-0 cursor-pointer"
               />
             </div>
-            <p className="text-white/30 text-[10px] text-center mt-1">Kraft: {Math.round(power)}%</p>
+          </div>
+        )}
+
+        {phase === "power" && (
+          <div className="mb-2">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-amber-400/60 text-[10px] font-bold uppercase tracking-wider">Kraft</span>
+              <span className="text-white/40 text-xs font-bold">{Math.round(power)}%</span>
+            </div>
+            <div className="h-5 bg-black/30 rounded-full overflow-hidden border border-white/10">
+              <div
+                className="h-full rounded-full transition-all duration-75"
+                style={{
+                  width: `${power}%`,
+                  background: power < 40
+                    ? "linear-gradient(90deg, #22c55e, #4ade80)"
+                    : power < 70
+                      ? "linear-gradient(90deg, #22c55e, #eab308)"
+                      : "linear-gradient(90deg, #22c55e, #eab308, #ef4444)",
+                  boxShadow: `0 0 10px ${power < 40 ? "rgba(34,197,94,0.5)" : power < 70 ? "rgba(234,179,8,0.5)" : "rgba(239,68,68,0.5)"}`,
+                }}
+              />
+            </div>
           </div>
         )}
 
         <button
           onClick={phase === "aim" ? startPower : phase === "power" ? throwBall : undefined}
           disabled={phase === "rolling" || phase === "result"}
-          className="mt-3 px-8 py-3 bg-[#00D9FF] hover:brightness-110 disabled:bg-white/10 disabled:text-white/30 rounded-xl text-white font-bold text-sm transition-all active:scale-95"
+          className="w-full py-3.5 rounded-2xl font-black text-base tracking-wide transition-all active:scale-[0.97] disabled:opacity-30"
+          style={{
+            background: phase === "rolling" || phase === "result"
+              ? "rgba(255,255,255,0.1)"
+              : "linear-gradient(135deg, #C49A3C 0%, #E8C469 50%, #C49A3C 100%)",
+            color: phase === "rolling" || phase === "result" ? "rgba(255,255,255,0.3)" : "#1a0e05",
+            boxShadow: phase === "rolling" || phase === "result"
+              ? "none"
+              : "0 4px 15px rgba(196,154,60,0.4), inset 0 1px 2px rgba(255,255,255,0.3)",
+          }}
         >
-          {phase === "aim" ? "Kraft einstellen" : phase === "power" ? "WERFEN!" : "..."}
+          {phase === "aim" ? "KRAFT EINSTELLEN" : phase === "power" ? "WERFEN!" : "..."}
         </button>
-
-        <p className={`text-sm mt-3 text-center font-medium transition-all ${
-          message.includes("STRIKE") || message.includes("SPARE") ? "text-amber-400 text-base animate-pulse" : "text-white/60"
-        }`}>{message}</p>
-      </div>
-
-      <div className="w-full px-4 pb-3">
-        <div className="flex gap-0.5 justify-center">
-          {Array.from({ length: 10 }).map((_, i) => {
-            const f = frames[i];
-            const isCurrent = i === currentFrame && !gameOver;
-            return (
-              <div key={i} className={`w-8 h-8 rounded flex items-center justify-center text-[10px] font-bold border ${
-                isCurrent ? "border-[#00D9FF] bg-[#00D9FF]/10 text-[#00D9FF]" : f ? "border-white/20 bg-white/5 text-white/60" : "border-white/5 bg-white/[0.02] text-white/20"
-              }`}>
-                {f ? (f.rolls[0] === 10 ? "X" : f.rolls.reduce((a, b) => a + b, 0) >= 10 && f.rolls.length >= 2 ? `${f.rolls[0]}/` : f.rolls.join("+")) : i + 1}
-              </div>
-            );
-          })}
-        </div>
       </div>
 
       <GameOverModal
@@ -383,16 +515,21 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
       />
 
       {settingsOpen && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSettingsOpen(false)}>
-          <div className="p-5 bg-[#1a0a3e]/95 backdrop-blur-xl rounded-2xl border border-white/10 mx-4 min-w-[280px]" onClick={e => e.stopPropagation()}>
-            <h3 className="text-white font-bold text-lg mb-4">Bowling Einstellungen</h3>
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 backdrop-blur-sm" onClick={() => setSettingsOpen(false)}>
+          <div className="p-5 rounded-2xl border border-white/10 mx-4 min-w-[280px]"
+            style={{ background: "linear-gradient(135deg, #2a1a0a 0%, #1a0e05 100%)" }}
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-amber-400 font-bold text-lg mb-4">Bowling Einstellungen</h3>
             <div className="mb-4">
               <label className="text-white/60 text-xs mb-2 block">Schwierigkeit</label>
               <div className="flex gap-2">
                 {(["easy", "medium", "hard"] as const).map(d => (
                   <button key={d} onClick={() => setDifficulty(d)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex-1 ${
-                      difficulty === d ? "bg-[#00D9FF] text-[#050210]" : "bg-white/10 text-white/60 hover:bg-white/20"
+                    className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex-1 ${
+                      difficulty === d
+                        ? "bg-gradient-to-r from-amber-500 to-yellow-500 text-black shadow-lg"
+                        : "bg-white/10 text-white/60 hover:bg-white/20"
                     }`}>
                     {d === "easy" ? "Leicht" : d === "medium" ? "Mittel" : "Schwer"}
                   </button>
@@ -400,8 +537,14 @@ export default function Bowling({ onBack }: { onBack: () => void }) {
               </div>
             </div>
             <div className="flex gap-2">
-              <button onClick={() => { restart(); setSettingsOpen(false); }} className="flex-1 px-4 py-2 bg-[#00D9FF] rounded-lg text-[#050210] text-sm font-medium">Neues Spiel</button>
-              <button onClick={() => setSettingsOpen(false)} className="px-4 py-2 bg-white/10 rounded-lg text-white text-sm font-medium">Schließen</button>
+              <button onClick={() => { restart(); setSettingsOpen(false); }}
+                className="flex-1 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 rounded-xl text-black text-sm font-bold shadow-lg active:scale-95 transition-transform">
+                Neues Spiel
+              </button>
+              <button onClick={() => setSettingsOpen(false)}
+                className="px-4 py-2.5 bg-white/10 rounded-xl text-white text-sm font-medium hover:bg-white/15">
+                Schließen
+              </button>
             </div>
           </div>
         </div>

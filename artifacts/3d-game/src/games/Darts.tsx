@@ -1,11 +1,11 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { ArrowLeft, Settings as SettingsIcon } from "lucide-react";
 import { SFX } from "@/lib/sounds";
 import GameOverModal from "@/components/GameOverModal";
 
 type GameMode = "501" | "301" | "classic";
 
 const BOARD_RADIUS = 140;
-const SEGMENTS = 20;
 const SEGMENT_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 
 function getSegmentScore(x: number, y: number, cx: number, cy: number): { score: number; label: string; ring: string } {
@@ -27,86 +27,131 @@ function getSegmentScore(x: number, y: number, cx: number, cy: number): { score:
   return { score: baseScore, label: `${baseScore}`, ring: "single" };
 }
 
-interface DartStick {
-  x: number;
-  y: number;
-}
+interface DartStick { x: number; y: number; }
 
-function DartboardSVG({ darts, cx, cy }: { darts: DartStick[]; cx: number; cy: number }) {
+function RealisticDartboard({ darts, cx, cy }: { darts: DartStick[]; cx: number; cy: number }) {
   const r = BOARD_RADIUS;
-  const rings = [
-    { inner: 0, outer: 6, fill: "#dc2626" },
-    { inner: 6, outer: 16, fill: "#16a34a" },
-    { inner: 85, outer: 95, fill: "#dc2626" },
-    { inner: r - 10, outer: r, fill: "#dc2626" },
-  ];
+  const bullR = 16;
+  const tripleInner = 85;
+  const tripleOuter = 95;
+  const doubleInner = r - 10;
+  const svgSize = r * 2 + 50;
+  const half = svgSize / 2;
 
   return (
-    <svg width={r * 2 + 20} height={r * 2 + 20} viewBox={`${-r - 10} ${-r - 10} ${r * 2 + 20} ${r * 2 + 20}`}>
-      <circle cx="0" cy="0" r={r + 5} fill="#1a1a2e" />
-      <circle cx="0" cy="0" r={r} fill="#0f172a" />
+    <svg width="100%" height="100%" viewBox={`0 0 ${svgSize} ${svgSize}`} className="drop-shadow-2xl">
+      <defs>
+        <radialGradient id="boardShadow" cx="50%" cy="50%" r="50%">
+          <stop offset="85%" stopColor="transparent" />
+          <stop offset="100%" stopColor="rgba(0,0,0,0.4)" />
+        </radialGradient>
+        <filter id="dartShadow">
+          <feDropShadow dx="1" dy="2" stdDeviation="1.5" floodOpacity="0.5" />
+        </filter>
+        <radialGradient id="bullseyeGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#ff3333" />
+          <stop offset="100%" stopColor="#cc0000" />
+        </radialGradient>
+        <radialGradient id="bullGreen" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#22a844" />
+          <stop offset="100%" stopColor="#166534" />
+        </radialGradient>
+        <filter id="wireGlow">
+          <feGaussianBlur stdDeviation="0.3" />
+        </filter>
+      </defs>
+
+      <circle cx={half} cy={half} r={r + 8} fill="#2a2a2a" />
+      <circle cx={half} cy={half} r={r + 6} fill="#1a1a1a" stroke="#333" strokeWidth="1" />
+      <circle cx={half} cy={half} r={r + 2} fill="url(#boardShadow)" />
 
       {SEGMENT_ORDER.map((segVal, i) => {
         const startAngle = (i * 18 - 9) * Math.PI / 180;
         const endAngle = ((i + 1) * 18 - 9) * Math.PI / 180;
         const isEven = i % 2 === 0;
 
-        const outerR = r;
-        const tripleOuter = 95;
-        const tripleInner = 85;
-        const doubleOuter = r;
-        const doubleInner = r - 10;
-        const bullR = 16;
-
         const sx1 = Math.cos(startAngle);
         const sy1 = -Math.sin(startAngle);
         const sx2 = Math.cos(endAngle);
         const sy2 = -Math.sin(endAngle);
 
+        const cream = isEven ? "#F5E6C8" : "#1C1C1C";
+        const redGreen = isEven ? "#C41E22" : "#006B3F";
+
         return (
           <g key={i}>
             <path
-              d={`M ${sx1 * bullR} ${sy1 * bullR} L ${sx1 * tripleInner} ${sy1 * tripleInner} A ${tripleInner} ${tripleInner} 0 0 0 ${sx2 * tripleInner} ${sy2 * tripleInner} L ${sx2 * bullR} ${sy2 * bullR} A ${bullR} ${bullR} 0 0 1 ${sx1 * bullR} ${sy1 * bullR}`}
-              fill={isEven ? "#f5e6c8" : "#1e293b"}
+              d={`M ${half + sx1 * bullR} ${half + sy1 * bullR} L ${half + sx1 * tripleInner} ${half + sy1 * tripleInner} A ${tripleInner} ${tripleInner} 0 0 0 ${half + sx2 * tripleInner} ${half + sy2 * tripleInner} L ${half + sx2 * bullR} ${half + sy2 * bullR} A ${bullR} ${bullR} 0 0 1 ${half + sx1 * bullR} ${half + sy1 * bullR}`}
+              fill={cream} stroke="#888" strokeWidth="0.3"
             />
             <path
-              d={`M ${sx1 * tripleInner} ${sy1 * tripleInner} L ${sx1 * tripleOuter} ${sy1 * tripleOuter} A ${tripleOuter} ${tripleOuter} 0 0 0 ${sx2 * tripleOuter} ${sy2 * tripleOuter} L ${sx2 * tripleInner} ${sy2 * tripleInner} A ${tripleInner} ${tripleInner} 0 0 1 ${sx1 * tripleInner} ${sy1 * tripleInner}`}
-              fill={isEven ? "#dc2626" : "#16a34a"}
+              d={`M ${half + sx1 * tripleInner} ${half + sy1 * tripleInner} L ${half + sx1 * tripleOuter} ${half + sy1 * tripleOuter} A ${tripleOuter} ${tripleOuter} 0 0 0 ${half + sx2 * tripleOuter} ${half + sy2 * tripleOuter} L ${half + sx2 * tripleInner} ${half + sy2 * tripleInner} A ${tripleInner} ${tripleInner} 0 0 1 ${half + sx1 * tripleInner} ${half + sy1 * tripleInner}`}
+              fill={redGreen} stroke="#888" strokeWidth="0.3"
             />
             <path
-              d={`M ${sx1 * tripleOuter} ${sy1 * tripleOuter} L ${sx1 * doubleInner} ${sy1 * doubleInner} A ${doubleInner} ${doubleInner} 0 0 0 ${sx2 * doubleInner} ${sy2 * doubleInner} L ${sx2 * tripleOuter} ${sy2 * tripleOuter} A ${tripleOuter} ${tripleOuter} 0 0 1 ${sx1 * tripleOuter} ${sy1 * tripleOuter}`}
-              fill={isEven ? "#f5e6c8" : "#1e293b"}
+              d={`M ${half + sx1 * tripleOuter} ${half + sy1 * tripleOuter} L ${half + sx1 * doubleInner} ${half + sy1 * doubleInner} A ${doubleInner} ${doubleInner} 0 0 0 ${half + sx2 * doubleInner} ${half + sy2 * doubleInner} L ${half + sx2 * tripleOuter} ${half + sy2 * tripleOuter} A ${tripleOuter} ${tripleOuter} 0 0 1 ${half + sx1 * tripleOuter} ${half + sy1 * tripleOuter}`}
+              fill={cream} stroke="#888" strokeWidth="0.3"
             />
             <path
-              d={`M ${sx1 * doubleInner} ${sy1 * doubleInner} L ${sx1 * doubleOuter} ${sy1 * doubleOuter} A ${doubleOuter} ${doubleOuter} 0 0 0 ${sx2 * doubleOuter} ${sy2 * doubleOuter} L ${sx2 * doubleInner} ${sy2 * doubleInner} A ${doubleInner} ${doubleInner} 0 0 1 ${sx1 * doubleInner} ${sy1 * doubleInner}`}
-              fill={isEven ? "#dc2626" : "#16a34a"}
+              d={`M ${half + sx1 * doubleInner} ${half + sy1 * doubleInner} L ${half + sx1 * r} ${half + sy1 * r} A ${r} ${r} 0 0 0 ${half + sx2 * r} ${half + sy2 * r} L ${half + sx2 * doubleInner} ${half + sy2 * doubleInner} A ${doubleInner} ${doubleInner} 0 0 1 ${half + sx1 * doubleInner} ${half + sy1 * doubleInner}`}
+              fill={redGreen} stroke="#888" strokeWidth="0.3"
             />
             <text
-              x={Math.cos(startAngle + 9 * Math.PI / 180) * (r + 14)}
-              y={-Math.sin(startAngle + 9 * Math.PI / 180) * (r + 14)}
+              x={half + Math.cos(startAngle + 9 * Math.PI / 180) * (r + 16)}
+              y={half + (-Math.sin(startAngle + 9 * Math.PI / 180)) * (r + 16)}
               textAnchor="middle" dominantBaseline="middle"
-              fill="white" fontSize="10" fontWeight="bold"
+              fill="#eee" fontSize="12" fontWeight="bold" fontFamily="Arial Black, sans-serif"
+              style={{ textShadow: "1px 1px 2px rgba(0,0,0,0.8)" }}
             >{segVal}</text>
           </g>
         );
       })}
 
-      <circle cx="0" cy="0" r={16} fill="#16a34a" />
-      <circle cx="0" cy="0" r={6} fill="#dc2626" />
+      {[bullR, tripleInner, tripleOuter, doubleInner, r].map((ring, i) => (
+        <circle key={i} cx={half} cy={half} r={ring} fill="none" stroke="#aaa" strokeWidth="0.5" filter="url(#wireGlow)" />
+      ))}
+      {SEGMENT_ORDER.map((_, i) => {
+        const angle = (i * 18 - 9) * Math.PI / 180;
+        return (
+          <line key={i}
+            x1={half + Math.cos(angle) * bullR}
+            y1={half + (-Math.sin(angle)) * bullR}
+            x2={half + Math.cos(angle) * r}
+            y2={half + (-Math.sin(angle)) * r}
+            stroke="#aaa" strokeWidth="0.5" filter="url(#wireGlow)"
+          />
+        );
+      })}
 
-      <circle cx="0" cy="0" r={r} fill="none" stroke="#00D9FF" strokeWidth="1.5" opacity="0.3" />
+      <circle cx={half} cy={half} r={bullR} fill="url(#bullGreen)" stroke="#aaa" strokeWidth="0.5" />
+      <circle cx={half} cy={half} r={6} fill="url(#bullseyeGlow)" stroke="#aaa" strokeWidth="0.5" />
+      <circle cx={half} cy={half} r={2} fill="#ff6666" opacity="0.6" />
 
       {darts.map((d, i) => {
-        const dx = d.x - cx;
-        const dy = d.y - cy;
+        const dx = d.x - cx + half;
+        const dy = d.y - cy + half;
         return (
-          <g key={i}>
-            <circle cx={dx} cy={dy} r={3} fill="#c0c0c0" stroke="#888" strokeWidth="1" />
-            <line x1={dx} y1={dy} x2={dx} y2={dy + 12} stroke="#8B4513" strokeWidth="2" />
-            <polygon points={`${dx - 3},${dy + 10} ${dx},${dy + 15} ${dx + 3},${dy + 10}`} fill="#ef4444" />
+          <g key={i} filter="url(#dartShadow)">
+            <line x1={dx} y1={dy} x2={dx + 1} y2={dy + 22} stroke="#8B6914" strokeWidth="2.5" strokeLinecap="round" />
+            <polygon points={`${dx - 5},${dy + 16} ${dx + 1},${dy + 26} ${dx + 7},${dy + 16}`} fill="#DC2626" stroke="#B91C1C" strokeWidth="0.5" />
+            <polygon points={`${dx - 4},${dy + 18} ${dx + 1},${dy + 24} ${dx + 6},${dy + 18}`} fill="#EF4444" opacity="0.7" />
+            <ellipse cx={dx + 1} cy={dy + 15} rx="1" ry="2" fill="#666" />
+            <circle cx={dx} cy={dy} r={2.5} fill="#C0C0C0" stroke="#999" strokeWidth="0.8" />
+            <circle cx={dx - 0.5} cy={dy - 0.5} r={1} fill="#E0E0E0" opacity="0.6" />
           </g>
         );
       })}
+    </svg>
+  );
+}
+
+function DartIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="14" height="42" viewBox="0 0 14 42" className={`transition-all duration-300 ${active ? "opacity-100" : "opacity-20"}`}>
+      <line x1="7" y1="0" x2="7" y2="28" stroke={active ? "#C49A3C" : "#555"} strokeWidth="3" strokeLinecap="round" />
+      <polygon points="2,22 7,36 12,22" fill={active ? "#DC2626" : "#555"} />
+      <polygon points="3,24 7,33 11,24" fill={active ? "#EF4444" : "#666"} opacity="0.7" />
+      <circle cx="7" cy="2" r="3" fill={active ? "#C0C0C0" : "#444"} stroke={active ? "#999" : "#333"} strokeWidth="0.8" />
     </svg>
   );
 }
@@ -128,8 +173,8 @@ export default function Darts({ onBack }: { onBack: () => void }) {
   const [winner, setWinner] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiThinking, setAiThinking] = useState(false);
-
   const [isDragging, setIsDragging] = useState(false);
+  const [showHitFlash, setShowHitFlash] = useState(false);
 
   const boardRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
@@ -179,19 +224,13 @@ export default function Darts({ onBack }: { onBack: () => void }) {
     const timeDiff = Math.max(end.time - start.time, 1);
     const dy = start.y - end.y;
     const speed = Math.abs(dy) / timeDiff;
-
     const power = Math.min(Math.max(speed * 200, 20), 100);
-
     const { cx, cy } = getBoardCenter();
-    const targetX = end.x;
-    const targetY = end.y;
-
     const scatter = Math.max(0, (100 - power) * 0.3 + 5);
-    const finalX = targetX + (Math.random() - 0.5) * scatter;
-    const finalY = targetY + (Math.random() - 0.5) * scatter;
+    const finalX = end.x + (Math.random() - 0.5) * scatter;
+    const finalY = end.y + (Math.random() - 0.5) * scatter;
 
     throwDartAt(finalX, finalY, cx, cy);
-
     touchStartRef.current = null;
     lastTouchRef.current = null;
   }, [isDragging]);
@@ -201,6 +240,9 @@ export default function Darts({ onBack }: { onBack: () => void }) {
     const hit = getSegmentScore(x, y, cx, cy);
     setTimeout(() => SFX.hit(), 150);
     if (hit.score >= 20) setTimeout(() => SFX.streak(), 250);
+
+    setShowHitFlash(true);
+    setTimeout(() => setShowHitFlash(false), 200);
 
     setDarts(prev => [...prev, { x, y }]);
 
@@ -241,10 +283,7 @@ export default function Darts({ onBack }: { onBack: () => void }) {
 
           if (isCountdown) {
             const newRem = currentAiRemaining - aiHit.score;
-            if (newRem >= 0) {
-              currentAiRemaining = newRem;
-              aiRoundScore += aiHit.score;
-            }
+            if (newRem >= 0) { currentAiRemaining = newRem; aiRoundScore += aiHit.score; }
           } else {
             aiRoundScore += aiHit.score;
           }
@@ -272,11 +311,8 @@ export default function Darts({ onBack }: { onBack: () => void }) {
         aiTimeoutRef.current = setTimeout(() => {
           if (!mountedRef.current) return;
           if (round >= MAX_ROUNDS) {
-            if (isCountdown) {
-              setWinner(playerRemaining < currentAiRemaining ? "Du" : currentAiRemaining < playerRemaining ? "KI" : "Unentschieden");
-            } else {
-              setWinner(playerScore > aiScore + aiRoundScore ? "Du" : aiScore + aiRoundScore > playerScore ? "KI" : "Unentschieden");
-            }
+            if (isCountdown) setWinner(playerRemaining < currentAiRemaining ? "Du" : currentAiRemaining < playerRemaining ? "KI" : "Unentschieden");
+            else setWinner(playerScore > aiScore + aiRoundScore ? "Du" : aiScore + aiRoundScore > playerScore ? "KI" : "Unentschieden");
             setGameOver(true);
           } else {
             setRound(r => r + 1);
@@ -294,46 +330,84 @@ export default function Darts({ onBack }: { onBack: () => void }) {
   const handleRestart = () => {
     if (aiTimeoutRef.current) clearTimeout(aiTimeoutRef.current);
     const ss = gameMode === "501" ? 501 : gameMode === "301" ? 301 : 0;
-    setPlayerScore(0);
-    setAiScore(0);
-    setPlayerRemaining(ss);
-    setAiRemaining(ss);
-    setRound(1);
-    setThrowsLeft(3);
-    setIsPlayerTurn(true);
-    setDarts([]);
-    setLastHit("");
-    setGameOver(false);
-    setWinner("");
-    setAiThinking(false);
+    setPlayerScore(0); setAiScore(0); setPlayerRemaining(ss); setAiRemaining(ss);
+    setRound(1); setThrowsLeft(3); setIsPlayerTurn(true); setDarts([]); setLastHit("");
+    setGameOver(false); setWinner(""); setAiThinking(false);
   };
 
   const displayPlayerScore = isCountdown ? playerRemaining : playerScore;
   const displayAiScore = isCountdown ? aiRemaining : aiScore;
 
   return (
-    <div className="w-full min-h-screen bg-[#050210] flex flex-col items-center select-none touch-none">
-      <div className="w-full px-3 py-3 flex items-center justify-between z-10 flex-wrap gap-1">
-        <div className="flex gap-2">
-          <button onClick={onBack} className="px-3 py-1.5 bg-white/10 rounded-lg text-white text-xs font-medium active:scale-95">Zurück</button>
-          <button onClick={() => setSettingsOpen(true)} className="px-2 py-1.5 bg-white/10 rounded-lg text-white text-xs">⚙️</button>
+    <div className="w-full h-screen flex flex-col select-none touch-none overflow-hidden"
+      style={{
+        background: `
+          radial-gradient(ellipse at 50% 30%, rgba(180,120,60,0.15) 0%, transparent 60%),
+          repeating-linear-gradient(90deg, #8B4513 0px, #8B4513 1px, transparent 1px, transparent 20px),
+          repeating-linear-gradient(0deg, #7a3b10 0px, #7a3b10 1px, transparent 1px, transparent 14px),
+          linear-gradient(135deg, #6B3410 0%, #8B4513 25%, #7a3b10 50%, #6B3410 75%, #8B4513 100%)
+        `,
+      }}
+    >
+      <div className="absolute inset-0 pointer-events-none"
+        style={{
+          background: `
+            radial-gradient(circle at 50% 0%, rgba(255,200,100,0.12) 0%, transparent 40%),
+            radial-gradient(circle at 50% 50%, rgba(255,220,150,0.08) 0%, transparent 50%)
+          `,
+        }}
+      />
+
+      <div className="relative z-10 flex items-center justify-between px-3 py-2">
+        <button onClick={onBack} className="p-2 rounded-full bg-black/40 backdrop-blur-sm text-white/80 hover:text-white active:scale-90 transition-all">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-white text-sm font-black shadow-lg">
+              {displayPlayerScore}
+            </div>
+            <span className="text-white/90 text-xs font-bold">Du</span>
+          </div>
+
+          <div className="text-center">
+            <div className="text-white/40 text-[10px] uppercase tracking-wider font-medium">Runde {round}</div>
+            <div className="text-white/60 text-[10px]">von {MAX_ROUNDS}</div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-white/90 text-xs font-bold">KI</span>
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-red-400 to-red-600 flex items-center justify-center text-white text-sm font-black shadow-lg">
+              {displayAiScore}
+            </div>
+          </div>
         </div>
-        <div className="flex gap-1.5 flex-wrap">
-          <span className="px-2 py-1 bg-white/10 rounded-lg text-emerald-400 text-xs font-bold">Du: {displayPlayerScore}</span>
-          <span className="px-2 py-1 bg-white/10 rounded-lg text-red-400 text-xs font-bold">KI: {displayAiScore}</span>
-          <span className="px-2 py-1 bg-white/10 rounded-lg text-white/60 text-xs">Runde {round}/{MAX_ROUNDS}</span>
-        </div>
+
+        <button onClick={() => setSettingsOpen(true)} className="p-2 rounded-full bg-black/40 backdrop-blur-sm text-white/80 hover:text-white active:scale-90 transition-all">
+          <SettingsIcon className="w-5 h-5" />
+        </button>
       </div>
 
       {lastHit && (
-        <div className="px-4 py-2 bg-[#00D9FF]/20 backdrop-blur-md rounded-lg text-white text-sm font-bold animate-pulse z-10">
-          {lastHit}
+        <div className="relative z-10 mx-auto">
+          <div className={`px-5 py-2 rounded-full font-black text-sm tracking-wide shadow-xl transition-all ${
+            lastHit.includes("Bullseye") || lastHit.includes("Triple")
+              ? "bg-gradient-to-r from-amber-500 to-yellow-400 text-black animate-pulse"
+              : lastHit.includes("Double")
+                ? "bg-gradient-to-r from-cyan-500 to-blue-500 text-white"
+                : lastHit.includes("Daneben") || lastHit.includes("BUST")
+                  ? "bg-red-500/80 text-white"
+                  : "bg-black/60 backdrop-blur-sm text-white"
+          }`}>
+            {lastHit}
+          </div>
         </div>
       )}
 
       <div
         ref={boardRef}
-        className="flex-1 flex items-center justify-center w-full relative"
+        className="flex-1 flex items-center justify-center relative z-10"
         onMouseDown={handleTouchStart}
         onMouseMove={handleTouchMove}
         onMouseUp={handleTouchEnd}
@@ -342,36 +416,52 @@ export default function Darts({ onBack }: { onBack: () => void }) {
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        <DartboardSVG
-          darts={darts}
-          cx={getBoardCenter().cx}
-          cy={getBoardCenter().cy}
-        />
+        <div className="relative" style={{ width: "min(85vw, 85vh, 420px)", height: "min(85vw, 85vh, 420px)" }}>
+          <div className="absolute inset-[-20px] rounded-[20px] shadow-2xl"
+            style={{
+              background: `
+                linear-gradient(145deg, #C49A3C 0%, #8B6914 15%, #A0782C 30%, #8B6914 50%, #C49A3C 70%, #8B6914 85%, #A0782C 100%)
+              `,
+              boxShadow: "inset 0 2px 4px rgba(255,255,255,0.2), inset 0 -2px 4px rgba(0,0,0,0.3), 0 10px 40px rgba(0,0,0,0.5)",
+            }}
+          />
+
+          <div className={`absolute inset-0 rounded-lg overflow-hidden transition-opacity duration-200 ${showHitFlash ? "opacity-30" : "opacity-0"}`}
+            style={{ background: "radial-gradient(circle, white, transparent)" }}
+          />
+
+          <RealisticDartboard darts={darts} cx={getBoardCenter().cx} cy={getBoardCenter().cy} />
+
+          {aiThinking && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="px-5 py-3 bg-black/70 backdrop-blur-md rounded-2xl flex items-center gap-3">
+                <div className="w-5 h-5 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
+                <span className="text-white font-bold text-sm">KI wirft...</span>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="w-full px-4 pb-4 z-10">
+      <div className="relative z-10 px-4 pb-4">
         <div className="flex items-center justify-between">
-          <div className="flex gap-1">
+          <div className="flex gap-2">
             {[1, 2, 3].map(i => (
-              <div key={i} className={`w-3 h-8 rounded-sm transition-all ${
-                i <= throwsLeft
-                  ? "bg-gradient-to-t from-[#8B4513] to-[#c0c0c0]"
-                  : "bg-white/10"
-              }`} />
+              <DartIcon key={i} active={i <= throwsLeft} />
             ))}
           </div>
-          <div className="text-white/50 text-xs text-center">
-            {aiThinking ? (
-              <span className="text-red-300 flex items-center gap-1">
-                <span className="w-3 h-3 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
-                KI wirft...
-              </span>
-            ) : isPlayerTurn ? (
-              "Ziehe zum Werfen ↑"
-            ) : "Wechsel..."}
+
+          <div className="text-center">
+            {isPlayerTurn && !aiThinking && (
+              <div className="flex flex-col items-center">
+                <span className="text-amber-400 font-black text-sm tracking-wide uppercase">Dein Zug</span>
+                <span className="text-white/40 text-[10px]">Ziehe nach oben zum Werfen</span>
+              </div>
+            )}
           </div>
-          <div className="text-white/30 text-[10px]">
-            {throwsLeft} Würfe übrig
+
+          <div className="text-white/30 text-xs font-medium bg-black/30 px-3 py-1.5 rounded-full">
+            {throwsLeft}/3
           </div>
         </div>
       </div>
@@ -387,28 +477,39 @@ export default function Darts({ onBack }: { onBack: () => void }) {
       />
 
       {settingsOpen && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSettingsOpen(false)}>
-          <div className="p-5 bg-[#050210]/95 backdrop-blur-xl rounded-2xl border border-white/10 mx-4 min-w-[280px]" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 backdrop-blur-sm" onClick={() => setSettingsOpen(false)}>
+          <div className="p-5 rounded-2xl border border-white/10 mx-4 min-w-[280px]"
+            style={{ background: "linear-gradient(135deg, #1a0a2e 0%, #0a0a1a 100%)" }}
+            onClick={e => e.stopPropagation()}
+          >
             <h3 className="text-white font-bold text-lg mb-4">Darts Einstellungen</h3>
             <div className="mb-4">
               <label className="text-white/60 text-xs mb-2 block">Spielmodus</label>
               <div className="flex gap-2">
                 {(["classic", "501", "301"] as GameMode[]).map(m => (
                   <button key={m} onClick={() => setGameMode(m)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex-1 ${
-                      gameMode === m ? "bg-[#00D9FF] text-[#050210]" : "bg-white/10 text-white/60 hover:bg-white/20"
+                    className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex-1 ${
+                      gameMode === m
+                        ? "bg-gradient-to-r from-amber-500 to-yellow-500 text-black shadow-lg"
+                        : "bg-white/10 text-white/60 hover:bg-white/20"
                     }`}>
                     {m === "classic" ? "Classic" : m}
-                    <span className="block text-[10px] opacity-60">
-                      {m === "classic" ? `${MAX_ROUNDS} Runden` : "Count to 0"}
+                    <span className="block text-[10px] opacity-70 font-normal mt-0.5">
+                      {m === "classic" ? `${MAX_ROUNDS} Runden` : "Countdown"}
                     </span>
                   </button>
                 ))}
               </div>
             </div>
             <div className="flex gap-2">
-              <button onClick={() => { handleRestart(); setSettingsOpen(false); }} className="flex-1 px-4 py-2 bg-[#00D9FF] rounded-lg text-[#050210] text-sm font-medium">Neues Spiel</button>
-              <button onClick={() => setSettingsOpen(false)} className="px-4 py-2 bg-white/10 rounded-lg text-white text-sm font-medium">Schließen</button>
+              <button onClick={() => { handleRestart(); setSettingsOpen(false); }}
+                className="flex-1 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 rounded-xl text-black text-sm font-bold shadow-lg active:scale-95 transition-transform">
+                Neues Spiel
+              </button>
+              <button onClick={() => setSettingsOpen(false)}
+                className="px-4 py-2.5 bg-white/10 rounded-xl text-white text-sm font-medium hover:bg-white/15">
+                Schließen
+              </button>
             </div>
           </div>
         </div>
