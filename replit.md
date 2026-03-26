@@ -94,3 +94,24 @@ Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHea
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+
+### `artifacts/3d-game` (`@workspace/3d-game`)
+
+GameVerse — a gaming platform with 11 mini-games, built with React + Vite, Three.js (@react-three/fiber, @react-three/drei).
+
+- **Lobby**: Dark purple/indigo theme (#0a0520), card-based game selection, category filters (All, Puzzle, Shooter, Arcade, Survival, Platformer, Racing, Strategy), responsive for mobile.
+- **Games** (11 total):
+  - **MazeRunner** (Puzzle) — procedural maze, collect gems, find exit. Touch: VirtualJoystick.
+  - **SpaceShooter / Star Blaster** (Shooter) — fly ship, shoot enemies. Touch: VirtualJoystick + Fire button.
+  - **StackTower / Sky Stacker** (Arcade) — stack blocks with timing. Touch: tap anywhere.
+  - **BallDodge** (Survival) — dodge projectiles in arena. Touch: VirtualJoystick.
+  - **ColorMatch** (Puzzle) — 3D card memory matching. Touch: tap cards.
+  - **PlatformJump / Sky Jumper** (Platformer) — jump between platforms. Touch: VirtualJoystick + Jump button.
+  - **RacingDrift / Neon Drift** (Racing) — race through checkpoints. Touch: VirtualJoystick (up=accel, sides=steer).
+  - **TicTacToe** (Strategy) — 3D X/O vs AI (easy/medium/hard minimax). Touch: tap cells.
+  - **Connect4** (Strategy) — 3D disc-drop vs AI. Touch: tap columns.
+  - **SnakeGame / Neon Snake** (Arcade) — 3D snake with growing tail. Touch: DPad.
+  - **Minesweeper / Minefield** (Puzzle) — classic minesweeper, 3 difficulty levels. Touch: tap to reveal, long-press/right-click to flag.
+- **Touch Controls** (`src/components/game/TouchControls.tsx`): VirtualJoystick, DPad, ActionButton, TouchOverlay — auto-detect touch devices.
+- **Shared Input** (`src/hooks/useGameInput.ts`): Unified keyboard+joystick input via `inputRef` pattern, used in `useFrame` loops.
+- **Lazy Loading**: Each game is lazy-loaded via `React.lazy()` for fast initial load.
