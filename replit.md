@@ -113,12 +113,12 @@ X-Play — a Plato-style gaming platform with 14 mini-games, built with React + 
   - **Connect 4** (Board) — 3D disc-drop vs AI with minimax alpha-beta (threat detection, center preference, depth 2-6), 3 difficulty levels. Touch: tap columns.
   - **Memory** (Party) — 3D card matching (4x4/6x6/8x8 grid sizes). Touch: tap cards.
   - **Trivia** (Party) — 10-question quiz, 15s timer, 20 questions pool, streak scoring.
-  - **Bowling** (Sport) — aim slider + power bar, 10 frames, AI opponent scoring, lane width settings.
-  - **Darts** (Sport) — 3D dartboard with crosshair, Classic/501/301 game modes vs AI. Touch: aim + tap to throw.
+  - **Bowling** (Sport) — CSS perspective bowling lane (wood texture gradients, rotateX(12deg)), animated ball rolling with requestAnimationFrame, pin sprites with knockdown animation, aim slider + oscillating power bar, 10 frames with proper strike/spare/bonus logic, AI opponent with difficulty settings (Leicht/Mittel/Schwer), German UI.
+  - **Darts** (Sport) — 2D SVG dartboard with 20 properly ordered segments, triple/double/bull/bullseye rings, drag-to-throw touch mechanic (release speed = accuracy/scatter), 3 darts per turn, Classic/501/301 game modes vs AI, German UI.
   - **Reversi** (Board) — 3D Othello vs AI with minimax (positional weighting matrix, mobility scoring, depth 1-5), proper pass-turn handling, 3 difficulty levels.
   - **Minesweeper** (Puzzle) — classic minesweeper, 3 difficulty levels. Touch: tap to reveal, right-click to flag.
   - **Snake** (Arcade) — 3D snake with growing tail, speed settings, wall-wrap toggle. Touch: DPad.
-  - **Ludo** (Party) — 4-player (3 AI), dice rolling, token movement, captures.
+  - **Ludo** (Party) — "Mensch ärgere dich nicht" style: cross-shaped SVG board on beige background, 4 colored home bases in corners, 40-cell main path, finish cells, center ZIEL target, animated dice face component with dot layout, 4 players (3 AI), token capture mechanic, German UI.
   - **Wurfelspiel** (Party) — dice roll-or-hold game with CSS tumbling dice animation, first to 100, AI opponent.
   - **Roulette** (Party) — spinning wheel with rAF-based smooth physics + ball animation, coin-based betting.
 - **Touch Controls** (`src/components/game/TouchControls.tsx`): VirtualJoystick, DPad, ActionButton — auto-detect touch devices.
@@ -137,7 +137,7 @@ X-Play — a Plato-style gaming platform with 14 mini-games, built with React + 
 - **Enhanced Profile** (`src/pages/Profile.tsx`): Editable username + bio. Avatar picker (from owned shop items). Equipped badge display. Stats, achievements, recent games.
 - **Rankings/Leaderboard** (`src/pages/Rankings.tsx`): Top players per game and overall, user rank highlighted, win streaks, fake bot entries to fill leaderboard.
 - **Settings** (`src/pages/Settings.tsx`): Premium toggle (placeholder UI), bonus code input, dashboard theme selector (Cyberpunk/Minimalist/Gaming), colorblind mode (None/Protanopia/Deuteranopia/Tritanopia), font size adjustment (Small/Medium/Large), 10 dashboard layout presets.
-- **Accessibility** (`src/stores/settingsStore.ts`): Colorblind mode via SVG feColorMatrix filters applied to document root. Font size scaling (0.875x/1x/1.15x) applied to root element. Settings persisted in localStorage and applied on app mount.
+- **Accessibility** (`src/stores/settingsStore.ts`, `src/App.tsx`, `src/index.css`): Colorblind mode via SVG feColorMatrix filters applied ONLY to UI wrapper div (not game containers) — prevents breaking Three.js/Canvas games. Font size via body CSS classes (`fs-small`/`fs-medium`/`fs-large`). Settings persisted in localStorage and applied on app mount. CRITICAL: Never apply CSS `filter` to `document.documentElement` or `body` — it breaks Canvas/WebGL rendering.
 - **Score Tracking** (`src/stores/gameStore.ts`): Game results saved to localStorage on each game exit (score, win/loss, date). Updates leaderboard, profile, daily challenges (including win streak tracking), and battle pass XP.
 - **Dashboard Layouts** (`src/stores/settingsStore.ts`): 10 presets (default-grid, compact-grid, large-cards, list-view, two-col, four-col, icon-only, minimal, detailed, cozy) with different card styles. Theme variant (cyberpunk/minimalist/gaming).
 - **Login** (`src/pages/Login.tsx`): Login/signup modal with "stay logged in" checkbox, localStorage-based auth.

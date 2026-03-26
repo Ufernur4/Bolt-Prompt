@@ -59,13 +59,14 @@ const COLORBLIND_FILTERS: Record<ColorblindMode, string> = {
 };
 
 export function applyAccessibilitySettings(settings: AppSettings): void {
-  const root = document.documentElement;
-  root.style.fontSize = `${parseFloat(FONT_SIZE_SCALE[settings.fontSize || "medium"]) * 16}px`;
-  if (settings.colorblindMode && settings.colorblindMode !== "none") {
-    root.style.filter = COLORBLIND_FILTERS[settings.colorblindMode];
-  } else {
-    root.style.filter = "";
-  }
+  const body = document.body;
+  body.classList.remove("fs-small", "fs-medium", "fs-large");
+  body.classList.add(`fs-${settings.fontSize || "medium"}`);
+}
+
+export function getColorblindFilterClass(mode?: string): string {
+  if (!mode || mode === "none") return "";
+  return `cb-filter-${mode}`;
 }
 
 export function getSettings(): AppSettings {

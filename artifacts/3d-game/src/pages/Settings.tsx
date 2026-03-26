@@ -46,8 +46,9 @@ export default function Settings({ onLayoutChange, onUserChange }: SettingsProps
       saveSettings(newSettings);
       setSettingsState(newSettings);
       applyAccessibilitySettings(newSettings);
+      onLayoutChange();
     },
-    [settings]
+    [settings, onLayoutChange]
   );
 
   const updateFontSize = useCallback(

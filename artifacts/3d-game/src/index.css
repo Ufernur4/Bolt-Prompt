@@ -182,3 +182,11 @@ canvas {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+body.fs-small { font-size: 14px; }
+body.fs-medium { font-size: 16px; }
+body.fs-large { font-size: 18.5px; }
+
+.cb-filter-protanopia { filter: url(#protanopia-filter); }
+.cb-filter-deuteranopia { filter: url(#deuteranopia-filter); }
+.cb-filter-tritanopia { filter: url(#tritanopia-filter); }

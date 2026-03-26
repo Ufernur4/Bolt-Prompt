@@ -17,7 +17,7 @@ import { saveGameResult } from "@/stores/gameStore";
 import { addXP, addCoins } from "@/stores/userStore";
 import { updateChallengeProgress, resetStreakProgress } from "@/stores/dailyStore";
 import { addBattlePassXP } from "@/stores/battlePassStore";
-import { getSettings, applyAccessibilitySettings } from "@/stores/settingsStore";
+import { getSettings, applyAccessibilitySettings, getColorblindFilterClass } from "@/stores/settingsStore";
 import type { StoryData } from "@/pages/StoryLibrary";
 
 const TicTacToe = lazy(() => import("@/games/TicTacToe"));
@@ -124,9 +124,17 @@ function App() {
   const [layoutKey, setLayoutKey] = useState(0);
   const [activeStory, setActiveStory] = useState<StoryData | null>(null);
   const winStreakRef = useRef(0);
+  const [cbClass, setCbClass] = useState("");
+
+  const refreshCbClass = useCallback(() => {
+    const settings = getSettings();
+    setCbClass(getColorblindFilterClass(settings.colorblindMode));
+  }, []);
 
   useEffect(() => {
-    applyAccessibilitySettings(getSettings());
+    const settings = getSettings();
+    applyAccessibilitySettings(settings);
+    setCbClass(getColorblindFilterClass(settings.colorblindMode));
   }, []);
 
   const refreshUser = useCallback(() => {
@@ -171,6 +179,22 @@ function App() {
     []
   );
 
+  const svgFilters = (
+    <svg className="absolute w-0 h-0" aria-hidden="true">
+      <defs>
+        <filter id="protanopia-filter">
+          <feColorMatrix type="matrix" values="0.567,0.433,0,0,0 0.558,0.442,0,0,0 0,0.242,0.758,0,0 0,0,0,1,0" />
+        </filter>
+        <filter id="deuteranopia-filter">
+          <feColorMatrix type="matrix" values="0.625,0.375,0,0,0 0.7,0.3,0,0,0 0,0.3,0.7,0,0 0,0,0,1,0" />
+        </filter>
+        <filter id="tritanopia-filter">
+          <feColorMatrix type="matrix" values="0.95,0.05,0,0,0 0,0.433,0.567,0,0 0,0.475,0.525,0,0 0,0,0,1,0" />
+        </filter>
+      </defs>
+    </svg>
+  );
+
   if (currentGame) {
     const GameComponent = GAME_MAP[currentGame];
     if (!GameComponent) {
@@ -178,33 +202,29 @@ function App() {
       return null;
     }
     return (
-      <ErrorBoundary onBack={handleBack}>
-        <Suspense fallback={<LoadingScreen />}>
-          <GameComponent onBack={handleBack} />
-        </Suspense>
-      </ErrorBoundary>
+      <>
+        {svgFilters}
+        <ErrorBoundary onBack={handleBack}>
+          <Suspense fallback={<LoadingScreen />}>
+            <GameComponent onBack={handleBack} />
+          </Suspense>
+        </ErrorBoundary>
+      </>
     );
   }
 
   if (activeStory) {
-    return <StoryPlayer story={activeStory} onBack={() => setActiveStory(null)} />;
+    return (
+      <>
+        {svgFilters}
+        <StoryPlayer story={activeStory} onBack={() => setActiveStory(null)} />
+      </>
+    );
   }
 
   return (
-    <div className="relative">
-      <svg className="absolute w-0 h-0" aria-hidden="true">
-        <defs>
-          <filter id="protanopia-filter">
-            <feColorMatrix type="matrix" values="0.567,0.433,0,0,0 0.558,0.442,0,0,0 0,0.242,0.758,0,0 0,0,0,1,0" />
-          </filter>
-          <filter id="deuteranopia-filter">
-            <feColorMatrix type="matrix" values="0.625,0.375,0,0,0 0.7,0.3,0,0,0 0,0.3,0.7,0,0 0,0,0,1,0" />
-          </filter>
-          <filter id="tritanopia-filter">
-            <feColorMatrix type="matrix" values="0.95,0.05,0,0,0 0,0.433,0.567,0,0 0,0.475,0.525,0,0 0,0,0,1,0" />
-          </filter>
-        </defs>
-      </svg>
+    <div className={`relative ${cbClass}`}>
+      {svgFilters}
       <AppSidebar
         currentPage={currentPage}
         onNavigate={setCurrentPage}
@@ -229,7 +249,7 @@ function App() {
       {currentPage === "analytics" && <Analytics />}
       {currentPage === "settings" && (
         <Settings
-          onLayoutChange={() => setLayoutKey((k) => k + 1)}
+          onLayoutChange={() => { setLayoutKey((k) => k + 1); refreshCbClass(); }}
           onUserChange={refreshUser}
         />
       )}
