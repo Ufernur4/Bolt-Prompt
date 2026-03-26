@@ -14,6 +14,10 @@ import AppSidebar, { type Page } from "@/components/AppSidebar";
 import DailyRewards from "@/components/DailyRewards";
 import PremiumModal from "@/components/PremiumModal";
 import PartyRoom from "@/components/PartyRoom";
+import MultiplayerLobby from "@/pages/MultiplayerLobby";
+import OnlineTicTacToe from "@/games/OnlineTicTacToe";
+import OnlineConnect4 from "@/games/OnlineConnect4";
+import type { GameId as OnlineGameId } from "@/stores/multiplayerStore";
 import { initSession, getUser, type UserData } from "@/stores/userStore";
 import { saveGameResult } from "@/stores/gameStore";
 import { addXP, addCoins } from "@/stores/userStore";
@@ -124,6 +128,8 @@ function App() {
   const [showDailyReward, setShowDailyReward] = useState(false);
   const [showPremium, setShowPremium] = useState(false);
   const [showPartyRoom, setShowPartyRoom] = useState(false);
+  const [showMultiplayer, setShowMultiplayer] = useState(false);
+  const [onlineGame, setOnlineGame] = useState<OnlineGameId | null>(null);
   const [user, setUser] = useState<UserData>(initSession);
   const [layoutKey, setLayoutKey] = useState(0);
   const [activeStory, setActiveStory] = useState<StoryData | null>(null);
@@ -217,6 +223,22 @@ function App() {
     );
   }
 
+  if (onlineGame) {
+    const handleOnlineBack = () => { setOnlineGame(null); setShowMultiplayer(false); setCurrentPage("home"); };
+    if (onlineGame === "tictactoe") return <OnlineTicTacToe onBack={handleOnlineBack} />;
+    if (onlineGame === "connect4") return <OnlineConnect4 onBack={handleOnlineBack} />;
+    return <OnlineTicTacToe onBack={handleOnlineBack} />;
+  }
+
+  if (showMultiplayer) {
+    return (
+      <MultiplayerLobby
+        onStartGame={(gameId) => setOnlineGame(gameId)}
+        onBack={() => { setShowMultiplayer(false); setCurrentPage("home"); }}
+      />
+    );
+  }
+
   if (activeStory) {
     return (
       <>
@@ -234,6 +256,8 @@ function App() {
         onNavigate={(page) => {
           if (page === "party") {
             setShowPartyRoom(true);
+          } else if (page === "multiplayer") {
+            setShowMultiplayer(true);
           } else {
             setCurrentPage(page);
           }

@@ -66,6 +66,13 @@ export default defineConfig({
       strict: true,
       deny: ["**/.*"],
     },
+    proxy: {
+      "/ws": {
+        target: `ws://localhost:${process.env.API_PORT || 8080}`,
+        ws: true,
+        changeOrigin: true,
+      },
+    },
   },
   preview: {
     port,

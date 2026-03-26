@@ -1,12 +1,12 @@
 import { useState, useCallback } from "react";
 import {
   Home, Trophy, User, Settings, Crown, LogIn, LogOut, Menu, X, Star, Zap,
-  ShoppingBag, Sword, BookOpen, BarChart3, Gift, Users,
+  ShoppingBag, Sword, BookOpen, BarChart3, Gift, Users, Wifi,
 } from "lucide-react";
 import { getUser, logout, type UserData } from "@/stores/userStore";
 import { getOwnedItems, SHOP_ITEMS } from "@/stores/shopStore";
 
-export type Page = "home" | "rankings" | "profile" | "settings" | "shop" | "battlepass" | "stories" | "analytics" | "party";
+export type Page = "home" | "rankings" | "profile" | "settings" | "shop" | "battlepass" | "stories" | "analytics" | "party" | "multiplayer";
 
 interface AppSidebarProps {
   currentPage: Page;
@@ -25,6 +25,7 @@ const NAV_ITEMS: { id: Page; label: string; icon: React.ReactNode }[] = [
   { id: "shop", label: "Shop", icon: <ShoppingBag className="w-5 h-5" /> },
   { id: "battlepass", label: "Battle Pass", icon: <Sword className="w-5 h-5" /> },
   { id: "stories", label: "Stories", icon: <BookOpen className="w-5 h-5" /> },
+  { id: "multiplayer", label: "Online Multiplayer", icon: <Wifi className="w-5 h-5" /> },
   { id: "party", label: "Party Room", icon: <Users className="w-5 h-5" /> },
   { id: "settings", label: "Settings", icon: <Settings className="w-5 h-5" /> },
 ];
