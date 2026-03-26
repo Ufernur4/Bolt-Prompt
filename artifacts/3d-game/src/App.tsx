@@ -2,20 +2,20 @@ import type { ComponentType, ReactNode } from "react";
 import { useState, lazy, Suspense, Component } from "react";
 import Lobby from "@/pages/Lobby";
 
-const MazeRunner = lazy(() => import("@/games/MazeRunner"));
-const SpaceShooter = lazy(() => import("@/games/SpaceShooter"));
-const StackTower = lazy(() => import("@/games/StackTower"));
-const BallDodge = lazy(() => import("@/games/BallDodge"));
-const ColorMatch = lazy(() => import("@/games/ColorMatch"));
-const PlatformJump = lazy(() => import("@/games/PlatformJump"));
-const RacingDrift = lazy(() => import("@/games/RacingDrift"));
 const TicTacToe = lazy(() => import("@/games/TicTacToe"));
-const Connect4 = lazy(() => import("@/games/Connect4"));
-const SnakeGame = lazy(() => import("@/games/SnakeGame"));
-const Minesweeper = lazy(() => import("@/games/Minesweeper"));
+const Chess = lazy(() => import("@/games/Chess"));
 const Checkers = lazy(() => import("@/games/Checkers"));
-const Reversi = lazy(() => import("@/games/Reversi"));
+const Connect4 = lazy(() => import("@/games/Connect4"));
+const ColorMatch = lazy(() => import("@/games/ColorMatch"));
+const Trivia = lazy(() => import("@/games/Trivia"));
+const Bowling = lazy(() => import("@/games/Bowling"));
 const Darts = lazy(() => import("@/games/Darts"));
+const Reversi = lazy(() => import("@/games/Reversi"));
+const Minesweeper = lazy(() => import("@/games/Minesweeper"));
+const SnakeGame = lazy(() => import("@/games/SnakeGame"));
+const Ludo = lazy(() => import("@/games/Ludo"));
+const DiceGame = lazy(() => import("@/games/DiceGame"));
+const Roulette = lazy(() => import("@/games/Roulette"));
 
 function LoadingScreen() {
   return (
@@ -64,20 +64,20 @@ class ErrorBoundary extends Component<
 }
 
 const GAME_MAP: Record<string, ComponentType<{ onBack: () => void }>> = {
-  maze: MazeRunner,
-  space: SpaceShooter,
-  stack: StackTower,
-  dodge: BallDodge,
-  memory: ColorMatch,
-  platform: PlatformJump,
-  racing: RacingDrift,
   tictactoe: TicTacToe,
-  connect4: Connect4,
-  snake: SnakeGame,
-  minesweeper: Minesweeper,
+  chess: Chess,
   checkers: Checkers,
-  reversi: Reversi,
+  connect4: Connect4,
+  memory: ColorMatch,
+  trivia: Trivia,
+  bowling: Bowling,
   darts: Darts,
+  reversi: Reversi,
+  minesweeper: Minesweeper,
+  snake: SnakeGame,
+  ludo: Ludo,
+  dice: DiceGame,
+  roulette: Roulette,
 };
 
 function App() {

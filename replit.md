@@ -97,24 +97,23 @@ Utility scripts package. Each script is a `.ts` file in `src/` with a correspond
 
 ### `artifacts/3d-game` (`@workspace/3d-game`)
 
-GameVerse — a gaming platform with 14 mini-games, built with React + Vite, Three.js (@react-three/fiber, @react-three/drei).
+X-Play — a Plato-style gaming platform with 14 mini-games, built with React + Vite, Three.js for 3D games, HTML/CSS for 2D games.
 
-- **Lobby**: Dark purple/indigo theme (#0a0520), card-based game selection, category filters (All, Puzzle, Shooter, Arcade, Survival, Platformer, Racing, Strategy), responsive for mobile.
-- **Games** (14 total):
-  - **MazeRunner** (Puzzle) — procedural maze, collect gems, find exit. Touch: VirtualJoystick.
-  - **SpaceShooter / Star Blaster** (Shooter) — fly ship, shoot enemies. Touch: VirtualJoystick + Fire button.
-  - **StackTower / Sky Stacker** (Arcade) — stack blocks with timing. Touch: tap anywhere.
-  - **BallDodge** (Survival) — dodge projectiles in arena. Touch: VirtualJoystick.
-  - **ColorMatch** (Puzzle) — 3D card memory matching. Touch: tap cards.
-  - **PlatformJump / Sky Jumper** (Platformer) — jump between platforms. Touch: VirtualJoystick + Jump button.
-  - **RacingDrift / Neon Drift** (Racing) — race through checkpoints. Touch: VirtualJoystick (up=accel, sides=steer).
-  - **TicTacToe** (Strategy) — 3D X/O vs AI (easy/medium/hard minimax). Touch: tap cells.
-  - **Connect4** (Strategy) — 3D disc-drop vs AI. Touch: tap columns.
-  - **SnakeGame / Neon Snake** (Arcade) — 3D snake with growing tail. Touch: DPad.
-  - **Minesweeper / Minefield** (Puzzle) — classic minesweeper, 3 difficulty levels. Touch: tap to reveal, right-click to flag.
-  - **Checkers** (Strategy) — 3D checkers vs AI, piece selection + move highlighting, king promotion. Touch: tap pieces/squares.
-  - **Reversi** (Strategy) — 3D Othello vs AI, valid move highlighting, strategic AI (corners/edges). Touch: tap valid squares.
-  - **Darts** (Arcade) — 3D dartboard with wobbling crosshair, 5 rounds vs AI, scoring zones. Touch: aim by dragging, tap to throw.
-- **Touch Controls** (`src/components/game/TouchControls.tsx`): VirtualJoystick, DPad, ActionButton, TouchOverlay — auto-detect touch devices.
-- **Shared Input** (`src/hooks/useGameInput.ts`): Unified keyboard+joystick input via `inputRef` pattern, used in `useFrame` loops.
-- **Lazy Loading**: Each game is lazy-loaded via `React.lazy()` for fast initial load.
+- **Lobby**: Dark purple theme (#0a0520), compact Plato-style grid tiles (3 cols mobile, 4 cols desktop), category filters (All, Board, Sport, Party, Puzzle, Arcade). Renamed to "X-Play" with cyan accents.
+- **Games** (14 total, matching user spec):
+  - **Tic Tac Toe** (Board) — 3D X/O vs AI (minimax, 3 difficulty levels). Touch: tap cells.
+  - **Chess** (Board) — 2D chess with all rules, unicode pieces, AI opponent. Touch: tap to select/move.
+  - **Checkers** (Board) — 3D checkers vs AI, piece selection + move highlighting, king promotion. Touch: tap pieces/squares.
+  - **Connect 4** (Board) — 3D disc-drop vs AI. Touch: tap columns.
+  - **Memory** (Party) — 3D card matching. Touch: tap cards.
+  - **Trivia** (Party) — 10-question quiz, 15s timer, 20 questions pool, streak scoring.
+  - **Bowling** (Sport) — aim slider + power bar, 10 frames, AI opponent scoring.
+  - **Darts** (Sport) — 3D dartboard with crosshair, 5 rounds vs AI. Touch: aim + tap to throw.
+  - **Reversi** (Board) — 3D Othello vs AI, valid move highlighting, strategic AI.
+  - **Minesweeper** (Puzzle) — classic minesweeper, 3 difficulty levels. Touch: tap to reveal, right-click to flag.
+  - **Snake** (Arcade) — 3D snake with growing tail. Touch: DPad.
+  - **Ludo** (Party) — 4-player (3 AI), dice rolling, token movement, captures.
+  - **Würfelspiel** (Party) — dice roll-or-hold game, first to 100, AI opponent.
+  - **Roulette** (Party) — spinning wheel, coin-based betting (red/black/numbers/dozens).
+- **Touch Controls** (`src/components/game/TouchControls.tsx`): VirtualJoystick, DPad, ActionButton — auto-detect touch devices.
+- **Lazy Loading**: Each game is lazy-loaded via `React.lazy()` with `ErrorBoundary` for fast initial load.

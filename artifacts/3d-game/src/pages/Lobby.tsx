@@ -1,118 +1,35 @@
 import { useState } from "react";
 import {
-  Gamepad2, Rocket, Box, Target, Palette, Mountain, Car,
-  Trophy, Star, Zap, Users, TrendingUp, Grid3X3, Circle,
-  Bug, Bomb, Crown, Disc, Crosshair,
+  Grid3X3, Crown, Circle, Palette, Brain, Trophy, Crosshair, Disc,
+  Bomb, Bug, Dice5, Target, Zap, Users,
 } from "lucide-react";
 
 interface GameInfo {
   id: string;
   title: string;
-  description: string;
   icon: React.ReactNode;
-  gradient: string;
-  bgColor: string;
-  difficulty: string;
+  color: string;
   category: string;
 }
 
 const GAMES: GameInfo[] = [
-  {
-    id: "maze", title: "Maze Runner",
-    description: "Navigate through a procedurally generated maze. Collect gems and find the exit!",
-    icon: <Gamepad2 className="w-8 h-8" />, gradient: "from-purple-600 to-indigo-700",
-    bgColor: "bg-purple-600/10", difficulty: "Medium", category: "Puzzle",
-  },
-  {
-    id: "space", title: "Star Blaster",
-    description: "Pilot your spacecraft and shoot down alien invaders. Survive as long as you can!",
-    icon: <Rocket className="w-8 h-8" />, gradient: "from-cyan-600 to-blue-700",
-    bgColor: "bg-cyan-600/10", difficulty: "Hard", category: "Shooter",
-  },
-  {
-    id: "stack", title: "Sky Stacker",
-    description: "Stack blocks with precision timing. One wrong move and the tower crumbles!",
-    icon: <Box className="w-8 h-8" />, gradient: "from-amber-500 to-orange-600",
-    bgColor: "bg-amber-600/10", difficulty: "Easy", category: "Arcade",
-  },
-  {
-    id: "dodge", title: "Ball Dodge",
-    description: "Stay in the arena and dodge incoming projectiles. How long can you survive?",
-    icon: <Target className="w-8 h-8" />, gradient: "from-red-500 to-pink-600",
-    bgColor: "bg-red-600/10", difficulty: "Hard", category: "Survival",
-  },
-  {
-    id: "memory", title: "Color Match",
-    description: "Flip 3D cards and match pairs. Complete the board in the fewest moves!",
-    icon: <Palette className="w-8 h-8" />, gradient: "from-emerald-500 to-teal-600",
-    bgColor: "bg-emerald-600/10", difficulty: "Easy", category: "Puzzle",
-  },
-  {
-    id: "platform", title: "Sky Jumper",
-    description: "Leap between platforms as they get smaller and start moving. Climb high!",
-    icon: <Mountain className="w-8 h-8" />, gradient: "from-violet-500 to-purple-600",
-    bgColor: "bg-violet-600/10", difficulty: "Medium", category: "Platformer",
-  },
-  {
-    id: "racing", title: "Neon Drift",
-    description: "Race through checkpoints on a glowing track. Drift around corners at top speed!",
-    icon: <Car className="w-8 h-8" />, gradient: "from-blue-500 to-indigo-600",
-    bgColor: "bg-blue-600/10", difficulty: "Medium", category: "Racing",
-  },
-  {
-    id: "tictactoe", title: "Tic Tac Toe",
-    description: "Classic X and O in beautiful 3D. Challenge the AI on three difficulty levels!",
-    icon: <Grid3X3 className="w-8 h-8" />, gradient: "from-rose-500 to-red-600",
-    bgColor: "bg-rose-600/10", difficulty: "Easy", category: "Strategy",
-  },
-  {
-    id: "connect4", title: "Connect Four",
-    description: "Drop discs to connect four in a row. Outsmart the AI before it outsmarts you!",
-    icon: <Circle className="w-8 h-8" />, gradient: "from-yellow-500 to-amber-600",
-    bgColor: "bg-yellow-600/10", difficulty: "Medium", category: "Strategy",
-  },
-  {
-    id: "snake", title: "Neon Snake",
-    description: "Guide the glowing snake to eat food and grow. Don't crash into yourself!",
-    icon: <Bug className="w-8 h-8" />, gradient: "from-green-500 to-emerald-600",
-    bgColor: "bg-green-600/10", difficulty: "Medium", category: "Arcade",
-  },
-  {
-    id: "minesweeper", title: "Minefield",
-    description: "Reveal safe cells and flag the bombs. One wrong click and it's all over!",
-    icon: <Bomb className="w-8 h-8" />, gradient: "from-slate-500 to-zinc-600",
-    bgColor: "bg-slate-600/10", difficulty: "Hard", category: "Puzzle",
-  },
-  {
-    id: "checkers", title: "Checkers",
-    description: "Classic board game in 3D. Jump over AI pieces and crown your kings!",
-    icon: <Crown className="w-8 h-8" />, gradient: "from-red-600 to-rose-700",
-    bgColor: "bg-red-600/10", difficulty: "Medium", category: "Strategy",
-  },
-  {
-    id: "reversi", title: "Reversi",
-    description: "Flip your opponent's discs by surrounding them. Control the board to win!",
-    icon: <Disc className="w-8 h-8" />, gradient: "from-emerald-600 to-green-700",
-    bgColor: "bg-emerald-600/10", difficulty: "Medium", category: "Strategy",
-  },
-  {
-    id: "darts", title: "Darts",
-    description: "Aim and throw! Hit the bullseye to outscore the AI in 5 rounds of darts.",
-    icon: <Crosshair className="w-8 h-8" />, gradient: "from-orange-500 to-red-600",
-    bgColor: "bg-orange-600/10", difficulty: "Easy", category: "Arcade",
-  },
+  { id: "tictactoe", title: "Tic Tac Toe", icon: <Grid3X3 className="w-6 h-6" />, color: "from-rose-500 to-red-600", category: "Board" },
+  { id: "chess", title: "Chess", icon: <Crown className="w-6 h-6" />, color: "from-amber-500 to-orange-600", category: "Board" },
+  { id: "checkers", title: "Checkers", icon: <Disc className="w-6 h-6" />, color: "from-red-600 to-rose-700", category: "Board" },
+  { id: "connect4", title: "Connect 4", icon: <Circle className="w-6 h-6" />, color: "from-yellow-500 to-amber-600", category: "Board" },
+  { id: "memory", title: "Memory", icon: <Palette className="w-6 h-6" />, color: "from-emerald-500 to-teal-600", category: "Party" },
+  { id: "trivia", title: "Trivia", icon: <Brain className="w-6 h-6" />, color: "from-violet-500 to-purple-600", category: "Party" },
+  { id: "bowling", title: "Bowling", icon: <Target className="w-6 h-6" />, color: "from-cyan-500 to-blue-600", category: "Sport" },
+  { id: "darts", title: "Darts", icon: <Crosshair className="w-6 h-6" />, color: "from-orange-500 to-red-600", category: "Sport" },
+  { id: "reversi", title: "Reversi", icon: <Disc className="w-6 h-6" />, color: "from-green-500 to-emerald-600", category: "Board" },
+  { id: "minesweeper", title: "Minesweeper", icon: <Bomb className="w-6 h-6" />, color: "from-slate-400 to-zinc-600", category: "Puzzle" },
+  { id: "snake", title: "Snake", icon: <Bug className="w-6 h-6" />, color: "from-green-400 to-emerald-600", category: "Arcade" },
+  { id: "ludo", title: "Ludo", icon: <Dice5 className="w-6 h-6" />, color: "from-blue-500 to-indigo-600", category: "Party" },
+  { id: "dice", title: "Würfelspiel", icon: <Dice5 className="w-6 h-6" />, color: "from-purple-500 to-indigo-600", category: "Party" },
+  { id: "roulette", title: "Roulette", icon: <Target className="w-6 h-6" />, color: "from-red-500 to-pink-600", category: "Party" },
 ];
 
-const CATEGORIES = ["All", "Puzzle", "Shooter", "Arcade", "Survival", "Platformer", "Racing", "Strategy"];
-
-function getDifficultyColor(difficulty: string) {
-  switch (difficulty) {
-    case "Easy": return "text-emerald-400 bg-emerald-400/10";
-    case "Medium": return "text-amber-400 bg-amber-400/10";
-    case "Hard": return "text-red-400 bg-red-400/10";
-    default: return "text-white/50 bg-white/5";
-  }
-}
+const CATEGORIES = ["All", "Board", "Sport", "Party", "Puzzle", "Arcade"];
 
 export default function Lobby({ onSelectGame }: { onSelectGame: (id: string) => void }) {
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -120,49 +37,38 @@ export default function Lobby({ onSelectGame }: { onSelectGame: (id: string) => 
   const filteredGames = selectedCategory === "All" ? GAMES : GAMES.filter((g) => g.category === selectedCategory);
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="hero-gradient fixed inset-0 pointer-events-none" />
-
-      <header className="relative z-10 border-b border-white/5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
-              <Zap className="w-5 h-5 text-white" />
+    <div className="min-h-screen bg-[#0a0520]">
+      <header className="border-b border-white/5 sticky top-0 z-20 bg-[#0a0520]/90 backdrop-blur-md">
+        <div className="max-w-lg mx-auto px-3 py-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center">
+              <Zap className="w-4 h-4 text-white" />
             </div>
-            <h1 className="text-xl font-bold text-white tracking-tight">GameVerse</h1>
+            <h1 className="text-base font-bold text-white">X-Play</h1>
           </div>
-          <div className="flex items-center gap-4 sm:gap-6 text-sm text-white/50">
-            <div className="hidden sm:flex items-center gap-2">
-              <Users className="w-4 h-4" />
-              <span>2.4k online</span>
+          <div className="flex items-center gap-3 text-xs text-white/40">
+            <div className="flex items-center gap-1">
+              <Users className="w-3.5 h-3.5" />
+              <span>2.4k</span>
             </div>
-            <div className="flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-amber-400" />
-              <span className="text-amber-400">{GAMES.length} Games</span>
+            <div className="flex items-center gap-1 text-cyan-400">
+              <Trophy className="w-3.5 h-3.5" />
+              <span>{GAMES.length} Games</span>
             </div>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-        <div className="mb-8 sm:mb-12">
-          <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3 tracking-tight">
-            Play. Compete. <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-cyan-400">Conquer.</span>
-          </h2>
-          <p className="text-white/40 text-base sm:text-lg max-w-xl">
-            Jump into any of our mini-games. No downloads, no waiting — just pure fun right in your browser.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 mb-6 sm:mb-8 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-hide">
+      <main className="max-w-lg mx-auto px-3 py-4">
+        <div className="flex items-center gap-1.5 mb-4 overflow-x-auto pb-1 scrollbar-hide">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${
+              className={`px-3 py-1 rounded-full text-xs font-medium transition-all whitespace-nowrap ${
                 selectedCategory === cat
-                  ? "bg-purple-600 text-white shadow-lg shadow-purple-600/25"
-                  : "bg-white/5 text-white/50 hover:bg-white/10 hover:text-white/80"
+                  ? "bg-cyan-600 text-white"
+                  : "bg-white/5 text-white/40 active:bg-white/10"
               }`}
             >
               {cat}
@@ -170,78 +76,21 @@ export default function Lobby({ onSelectGame }: { onSelectGame: (id: string) => 
           ))}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
           {filteredGames.map((game) => (
             <button
               key={game.id}
               onClick={() => onSelectGame(game.id)}
-              className="group relative rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm overflow-hidden text-left transition-all duration-300 hover:border-white/[0.12] hover:bg-white/[0.04] active:scale-[0.98] sm:hover:scale-[1.02] hover:shadow-2xl hover:shadow-purple-600/10"
+              className="group flex flex-col items-center p-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-95 hover:bg-white/[0.06] hover:border-white/[0.12]"
             >
-              <div className={`h-24 sm:h-32 bg-gradient-to-br ${game.gradient} opacity-20 group-hover:opacity-30 transition-opacity`} />
-              <div className="absolute top-4 sm:top-6 left-4 sm:left-6">
-                <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${game.bgColor} backdrop-blur-sm flex items-center justify-center text-white border border-white/10 group-hover:scale-110 transition-transform`}>
-                  {game.icon}
-                </div>
+              <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${game.color} flex items-center justify-center text-white mb-2 group-hover:scale-110 transition-transform shadow-lg`}>
+                {game.icon}
               </div>
-              <div className="p-4 sm:p-6 pt-3 sm:pt-4">
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-base sm:text-lg font-semibold text-white group-hover:text-purple-300 transition-colors">{game.title}</h3>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getDifficultyColor(game.difficulty)}`}>
-                    {game.difficulty}
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-white/40 leading-relaxed mb-3 sm:mb-4">{game.description}</p>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-white/30 font-medium uppercase tracking-wider">{game.category}</span>
-                  <div className="flex items-center gap-1 text-purple-400 text-sm font-medium opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
-                    Play
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
+              <span className="text-xs font-medium text-white/70 text-center leading-tight">{game.title}</span>
             </button>
           ))}
         </div>
-
-        <div className="mt-12 sm:mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
-          <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5 sm:p-6">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-lg bg-purple-600/20 flex items-center justify-center">
-                <Gamepad2 className="w-5 h-5 text-purple-400" />
-              </div>
-              <h3 className="font-semibold text-white">Instant Play</h3>
-            </div>
-            <p className="text-sm text-white/40">No downloads needed. All games run directly in your browser with smooth graphics.</p>
-          </div>
-          <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5 sm:p-6">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-lg bg-cyan-600/20 flex items-center justify-center">
-                <TrendingUp className="w-5 h-5 text-cyan-400" />
-              </div>
-              <h3 className="font-semibold text-white">Touch & Keyboard</h3>
-            </div>
-            <p className="text-sm text-white/40">Play on any device. Full touch controls on mobile with virtual joystick and action buttons.</p>
-          </div>
-          <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5 sm:p-6">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-lg bg-amber-600/20 flex items-center justify-center">
-                <Star className="w-5 h-5 text-amber-400" />
-              </div>
-              <h3 className="font-semibold text-white">Growing Library</h3>
-            </div>
-            <p className="text-sm text-white/40">New games added regularly. From puzzles to shooters, there's something for everyone.</p>
-          </div>
-        </div>
       </main>
-
-      <footer className="relative z-10 border-t border-white/5 mt-8 sm:mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between text-sm text-white/30">
-          <span>GameVerse &copy; 2026</span>
-          <span className="hidden sm:inline">Built with love and Three.js</span>
-        </div>
-      </footer>
     </div>
   );
 }
