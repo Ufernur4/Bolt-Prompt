@@ -13,6 +13,9 @@ const TicTacToe = lazy(() => import("@/games/TicTacToe"));
 const Connect4 = lazy(() => import("@/games/Connect4"));
 const SnakeGame = lazy(() => import("@/games/SnakeGame"));
 const Minesweeper = lazy(() => import("@/games/Minesweeper"));
+const Checkers = lazy(() => import("@/games/Checkers"));
+const Reversi = lazy(() => import("@/games/Reversi"));
+const Darts = lazy(() => import("@/games/Darts"));
 
 function LoadingScreen() {
   return (
@@ -72,6 +75,9 @@ const GAME_MAP: Record<string, ComponentType<{ onBack: () => void }>> = {
   connect4: Connect4,
   snake: SnakeGame,
   minesweeper: Minesweeper,
+  checkers: Checkers,
+  reversi: Reversi,
+  darts: Darts,
 };
 
 function App() {

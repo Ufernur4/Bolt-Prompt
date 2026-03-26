@@ -97,10 +97,10 @@ Utility scripts package. Each script is a `.ts` file in `src/` with a correspond
 
 ### `artifacts/3d-game` (`@workspace/3d-game`)
 
-GameVerse — a gaming platform with 11 mini-games, built with React + Vite, Three.js (@react-three/fiber, @react-three/drei).
+GameVerse — a gaming platform with 14 mini-games, built with React + Vite, Three.js (@react-three/fiber, @react-three/drei).
 
 - **Lobby**: Dark purple/indigo theme (#0a0520), card-based game selection, category filters (All, Puzzle, Shooter, Arcade, Survival, Platformer, Racing, Strategy), responsive for mobile.
-- **Games** (11 total):
+- **Games** (14 total):
   - **MazeRunner** (Puzzle) — procedural maze, collect gems, find exit. Touch: VirtualJoystick.
   - **SpaceShooter / Star Blaster** (Shooter) — fly ship, shoot enemies. Touch: VirtualJoystick + Fire button.
   - **StackTower / Sky Stacker** (Arcade) — stack blocks with timing. Touch: tap anywhere.
@@ -111,7 +111,10 @@ GameVerse — a gaming platform with 11 mini-games, built with React + Vite, Thr
   - **TicTacToe** (Strategy) — 3D X/O vs AI (easy/medium/hard minimax). Touch: tap cells.
   - **Connect4** (Strategy) — 3D disc-drop vs AI. Touch: tap columns.
   - **SnakeGame / Neon Snake** (Arcade) — 3D snake with growing tail. Touch: DPad.
-  - **Minesweeper / Minefield** (Puzzle) — classic minesweeper, 3 difficulty levels. Touch: tap to reveal, long-press/right-click to flag.
+  - **Minesweeper / Minefield** (Puzzle) — classic minesweeper, 3 difficulty levels. Touch: tap to reveal, right-click to flag.
+  - **Checkers** (Strategy) — 3D checkers vs AI, piece selection + move highlighting, king promotion. Touch: tap pieces/squares.
+  - **Reversi** (Strategy) — 3D Othello vs AI, valid move highlighting, strategic AI (corners/edges). Touch: tap valid squares.
+  - **Darts** (Arcade) — 3D dartboard with wobbling crosshair, 5 rounds vs AI, scoring zones. Touch: aim by dragging, tap to throw.
 - **Touch Controls** (`src/components/game/TouchControls.tsx`): VirtualJoystick, DPad, ActionButton, TouchOverlay — auto-detect touch devices.
 - **Shared Input** (`src/hooks/useGameInput.ts`): Unified keyboard+joystick input via `inputRef` pattern, used in `useFrame` loops.
 - **Lazy Loading**: Each game is lazy-loaded via `React.lazy()` for fast initial load.

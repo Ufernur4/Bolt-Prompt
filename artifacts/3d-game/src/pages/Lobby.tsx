@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   Gamepad2, Rocket, Box, Target, Palette, Mountain, Car,
   Trophy, Star, Zap, Users, TrendingUp, Grid3X3, Circle,
-  Bug, Bomb,
+  Bug, Bomb, Crown, Disc, Crosshair,
 } from "lucide-react";
 
 interface GameInfo {
@@ -82,6 +82,24 @@ const GAMES: GameInfo[] = [
     description: "Reveal safe cells and flag the bombs. One wrong click and it's all over!",
     icon: <Bomb className="w-8 h-8" />, gradient: "from-slate-500 to-zinc-600",
     bgColor: "bg-slate-600/10", difficulty: "Hard", category: "Puzzle",
+  },
+  {
+    id: "checkers", title: "Checkers",
+    description: "Classic board game in 3D. Jump over AI pieces and crown your kings!",
+    icon: <Crown className="w-8 h-8" />, gradient: "from-red-600 to-rose-700",
+    bgColor: "bg-red-600/10", difficulty: "Medium", category: "Strategy",
+  },
+  {
+    id: "reversi", title: "Reversi",
+    description: "Flip your opponent's discs by surrounding them. Control the board to win!",
+    icon: <Disc className="w-8 h-8" />, gradient: "from-emerald-600 to-green-700",
+    bgColor: "bg-emerald-600/10", difficulty: "Medium", category: "Strategy",
+  },
+  {
+    id: "darts", title: "Darts",
+    description: "Aim and throw! Hit the bullseye to outscore the AI in 5 rounds of darts.",
+    icon: <Crosshair className="w-8 h-8" />, gradient: "from-orange-500 to-red-600",
+    bgColor: "bg-orange-600/10", difficulty: "Easy", category: "Arcade",
   },
 ];
 
