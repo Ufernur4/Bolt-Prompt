@@ -1,6 +1,7 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { SFX } from "@/lib/sounds";
 import GameOverModal from "@/components/GameOverModal";
+import GameSettings, { useGameSettings } from "@/components/GameSettings";
 
 type Piece = string;
 type Board = (Piece | null)[][];
@@ -21,6 +22,41 @@ const PIECE_CHARS: Record<string, string> = {
   bK: "\u265A", bQ: "\u265B", bR: "\u265C", bB: "\u265D", bN: "\u265E", bP: "\u265F",
 };
 
+const PIECE_VALUES: Record<string, number> = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 0 };
+
+const PST_PAWN = [
+  0,  0,  0,  0,  0,  0,  0,  0,
+  50, 50, 50, 50, 50, 50, 50, 50,
+  10, 10, 20, 30, 30, 20, 10, 10,
+  5,  5, 10, 25, 25, 10,  5,  5,
+  0,  0,  0, 20, 20,  0,  0,  0,
+  5, -5,-10,  0,  0,-10, -5,  5,
+  5, 10, 10,-20,-20, 10, 10,  5,
+  0,  0,  0,  0,  0,  0,  0,  0,
+];
+const PST_KNIGHT = [
+  -50,-40,-30,-30,-30,-30,-40,-50,
+  -40,-20,  0,  0,  0,  0,-20,-40,
+  -30,  0, 10, 15, 15, 10,  0,-30,
+  -30,  5, 15, 20, 20, 15,  5,-30,
+  -30,  0, 15, 20, 20, 15,  0,-30,
+  -30,  5, 10, 15, 15, 10,  5,-30,
+  -40,-20,  0,  5,  5,  0,-20,-40,
+  -50,-40,-30,-30,-30,-30,-40,-50,
+];
+const PST_BISHOP = [
+  -20,-10,-10,-10,-10,-10,-10,-20,
+  -10,  0,  0,  0,  0,  0,  0,-10,
+  -10,  0, 10, 10, 10, 10,  0,-10,
+  -10,  5,  5, 10, 10,  5,  5,-10,
+  -10,  0, 10, 10, 10, 10,  0,-10,
+  -10, 10, 10, 10, 10, 10, 10,-10,
+  -10,  5,  0,  0,  0,  0,  5,-10,
+  -20,-10,-10,-10,-10,-10,-10,-20,
+];
+
+const PST: Record<string, number[]> = { P: PST_PAWN, N: PST_KNIGHT, B: PST_BISHOP };
+
 function cloneBoard(b: Board): Board { return b.map(r => [...r]); }
 function isInBounds(r: number, c: number) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
 function getColor(p: Piece | null) { return p ? p[0] as "w" | "b" : null; }
@@ -32,40 +68,18 @@ function getRawMoves(board: Board, r: number, c: number): [number, number][] {
   const type = piece[1];
   const moves: [number, number][] = [];
   const opp = color === "w" ? "b" : "w";
-
-  const addIfValid = (nr: number, nc: number) => {
-    if (isInBounds(nr, nc) && getColor(board[nr][nc]) !== color) moves.push([nr, nc]);
-  };
-  const addSlide = (dr: number, dc: number) => {
-    let nr = r + dr, nc = c + dc;
-    while (isInBounds(nr, nc)) {
-      if (board[nr][nc]) { if (getColor(board[nr][nc]) === opp) moves.push([nr, nc]); break; }
-      moves.push([nr, nc]); nr += dr; nc += dc;
-    }
-  };
-
+  const addIfValid = (nr: number, nc: number) => { if (isInBounds(nr, nc) && getColor(board[nr][nc]) !== color) moves.push([nr, nc]); };
+  const addSlide = (dr: number, dc: number) => { let nr = r + dr, nc = c + dc; while (isInBounds(nr, nc)) { if (board[nr][nc]) { if (getColor(board[nr][nc]) === opp) moves.push([nr, nc]); break; } moves.push([nr, nc]); nr += dr; nc += dc; } };
   if (type === "P") {
     const dir = color === "w" ? -1 : 1;
     const startRow = color === "w" ? 6 : 1;
-    if (isInBounds(r + dir, c) && !board[r + dir][c]) {
-      moves.push([r + dir, c]);
-      if (r === startRow && !board[r + 2 * dir][c]) moves.push([r + 2 * dir, c]);
-    }
-    for (const dc of [-1, 1]) {
-      const nr = r + dir, nc = c + dc;
-      if (isInBounds(nr, nc) && getColor(board[nr][nc]) === opp) moves.push([nr, nc]);
-    }
-  } else if (type === "N") {
-    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) addIfValid(r+dr, c+dc);
-  } else if (type === "B") {
-    for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) addSlide(dr, dc);
-  } else if (type === "R") {
-    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) addSlide(dr, dc);
-  } else if (type === "Q") {
-    for (const [dr, dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) addSlide(dr, dc);
-  } else if (type === "K") {
-    for (const [dr, dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) addIfValid(r+dr, c+dc);
-  }
+    if (isInBounds(r + dir, c) && !board[r + dir][c]) { moves.push([r + dir, c]); if (r === startRow && !board[r + 2 * dir][c]) moves.push([r + 2 * dir, c]); }
+    for (const dc of [-1, 1]) { const nr = r + dir, nc = c + dc; if (isInBounds(nr, nc) && getColor(board[nr][nc]) === opp) moves.push([nr, nc]); }
+  } else if (type === "N") { for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) addIfValid(r+dr, c+dc); }
+  else if (type === "B") { for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) addSlide(dr, dc); }
+  else if (type === "R") { for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) addSlide(dr, dc); }
+  else if (type === "Q") { for (const [dr, dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) addSlide(dr, dc); }
+  else if (type === "K") { for (const [dr, dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) addIfValid(r+dr, c+dc); }
   return moves;
 }
 
@@ -75,9 +89,7 @@ function isKingInCheck(board: Board, color: string): boolean {
   if (kr < 0) return true;
   const opp = color === "w" ? "b" : "w";
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-    if (getColor(board[r][c]) === opp) {
-      for (const [mr, mc] of getRawMoves(board, r, c)) if (mr === kr && mc === kc) return true;
-    }
+    if (getColor(board[r][c]) === opp) { for (const [mr, mc] of getRawMoves(board, r, c)) if (mr === kr && mc === kc) return true; }
   }
   return false;
 }
@@ -101,34 +113,90 @@ function hasAnyLegalMove(board: Board, color: string): boolean {
 }
 
 function evaluateBoard(board: Board): number {
-  const vals: Record<string, number> = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
   let score = 0;
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const p = board[r][c];
-    if (p) score += (p[0] === "w" ? -1 : 1) * vals[p[1]];
+    if (!p) continue;
+    const isBlack = p[0] === "b";
+    const type = p[1];
+    let val = PIECE_VALUES[type] || 0;
+    const pst = PST[type];
+    if (pst) {
+      const idx = isBlack ? r * 8 + c : (7 - r) * 8 + c;
+      val += pst[idx] || 0;
+    }
+    score += isBlack ? val : -val;
   }
   return score;
 }
 
-function getAIMove(board: Board): { from: [number, number]; to: [number, number] } | null {
-  const moves: { from: [number, number]; to: [number, number]; score: number }[] = [];
+function getAllMoves(board: Board, color: string): { from: [number, number]; to: [number, number] }[] {
+  const moves: { from: [number, number]; to: [number, number] }[] = [];
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-    if (getColor(board[r][c]) === "b") {
-      for (const [mr, mc] of getLegalMoves(board, r, c)) {
-        const nb = cloneBoard(board);
-        nb[mr][mc] = nb[r][c]; nb[r][c] = null;
-        if (nb[mr][mc]?.[1] === "P" && mr === 7) nb[mr][mc] = "bQ";
-        let score = evaluateBoard(nb);
-        if (board[mr][mc]) score += 2;
-        if (isKingInCheck(nb, "w")) score += 3;
-        score += (Math.random() - 0.5) * 0.5;
-        moves.push({ from: [r, c], to: [mr, mc], score });
-      }
+    if (getColor(board[r][c]) === color) {
+      for (const [mr, mc] of getLegalMoves(board, r, c)) moves.push({ from: [r, c], to: [mr, mc] });
     }
   }
+  return moves;
+}
+
+function alphaBeta(board: Board, depth: number, alpha: number, beta: number, isMaximizing: boolean): number {
+  const color = isMaximizing ? "b" : "w";
+  const moves = getAllMoves(board, color);
+  if (moves.length === 0) {
+    if (isKingInCheck(board, color)) return isMaximizing ? -99999 + (4 - depth) : 99999 - (4 - depth);
+    return 0;
+  }
+  if (depth === 0) return evaluateBoard(board);
+  if (isMaximizing) {
+    let maxEval = -Infinity;
+    for (const m of moves) {
+      const nb = cloneBoard(board);
+      nb[m.to[0]][m.to[1]] = nb[m.from[0]][m.from[1]]; nb[m.from[0]][m.from[1]] = null;
+      const piece = nb[m.to[0]][m.to[1]]!;
+      if (piece[1] === "P" && m.to[0] === 7) nb[m.to[0]][m.to[1]] = "bQ";
+      const ev = alphaBeta(nb, depth - 1, alpha, beta, false);
+      maxEval = Math.max(maxEval, ev);
+      alpha = Math.max(alpha, ev);
+      if (beta <= alpha) break;
+    }
+    return maxEval;
+  } else {
+    let minEval = Infinity;
+    for (const m of moves) {
+      const nb = cloneBoard(board);
+      nb[m.to[0]][m.to[1]] = nb[m.from[0]][m.from[1]]; nb[m.from[0]][m.from[1]] = null;
+      const piece = nb[m.to[0]][m.to[1]]!;
+      if (piece[1] === "P" && m.to[0] === 0) nb[m.to[0]][m.to[1]] = "wQ";
+      const ev = alphaBeta(nb, depth - 1, alpha, beta, true);
+      minEval = Math.min(minEval, ev);
+      beta = Math.min(beta, ev);
+      if (beta <= alpha) break;
+    }
+    return minEval;
+  }
+}
+
+function getAIMove(board: Board, difficulty: string): { from: [number, number]; to: [number, number] } | null {
+  const moves = getAllMoves(board, "b");
   if (moves.length === 0) return null;
-  moves.sort((a, b) => b.score - a.score);
-  return moves[0];
+
+  const depth = difficulty === "easy" ? 1 : difficulty === "medium" ? 2 : 3;
+
+  if (difficulty === "easy" && Math.random() < 0.3) {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  let bestScore = -Infinity;
+  let bestMove = moves[0];
+  for (const m of moves) {
+    const nb = cloneBoard(board);
+    nb[m.to[0]][m.to[1]] = nb[m.from[0]][m.from[1]]; nb[m.from[0]][m.from[1]] = null;
+    if (nb[m.to[0]][m.to[1]]?.[1] === "P" && m.to[0] === 7) nb[m.to[0]][m.to[1]] = "bQ";
+    const score = alphaBeta(nb, depth, -Infinity, Infinity, false);
+    if (score > bestScore) { bestScore = score; bestMove = m; }
+  }
+  return bestMove;
 }
 
 export default function Chess({ onBack }: { onBack: () => void }) {
@@ -140,6 +208,16 @@ export default function Chess({ onBack }: { onBack: () => void }) {
   const [captured, setCaptured] = useState<{ w: string[]; b: string[] }>({ w: [], b: [] });
   const [gameKey, setGameKey] = useState(0);
   const [isWin, setIsWin] = useState(false);
+  const [aiThinking, setAiThinking] = useState(false);
+  const aiTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; if (aiTimeout.current) clearTimeout(aiTimeout.current); }; }, []);
+
+  const settings = useGameSettings([
+    { key: "difficulty", label: "AI Difficulty", type: "select", options: [
+      { value: "easy", label: "Easy" }, { value: "medium", label: "Medium" }, { value: "hard", label: "Hard" },
+    ], defaultValue: "medium" },
+  ]);
 
   const legalMoves = useMemo(() => {
     if (!selected) return [];
@@ -179,8 +257,12 @@ export default function Chess({ onBack }: { onBack: () => void }) {
         }
 
         setIsPlayerTurn(false);
-        setTimeout(() => {
-          const ai = getAIMove(result.board);
+        setAiThinking(true);
+        aiTimeout.current = setTimeout(() => {
+          if (!mountedRef.current) return;
+          const ai = getAIMove(result.board, settings.values.difficulty as string);
+          if (!mountedRef.current) return;
+          setAiThinking(false);
           if (ai) {
             const aiCapture = !!result.board[ai.to[0]][ai.to[1]];
             const aiResult = doMove(result.board, ai.from[0], ai.from[1], ai.to[0], ai.to[1], result.captured);
@@ -198,7 +280,8 @@ export default function Chess({ onBack }: { onBack: () => void }) {
             else setStatus("");
           }
           setIsPlayerTurn(true);
-        }, 400);
+        }, 100);
+        return;
       } else if (getColor(board[r][c]) === "w") {
         SFX.tap();
         setSelected([r, c]);
@@ -209,15 +292,25 @@ export default function Chess({ onBack }: { onBack: () => void }) {
       SFX.tap();
       setSelected([r, c]);
     }
-  }, [board, selected, isPlayerTurn, gameOver, legalSet, doMove, captured]);
+  }, [board, selected, isPlayerTurn, gameOver, legalSet, doMove, captured, settings.values.difficulty]);
 
-  const restart = () => { setBoard(cloneBoard(INIT_BOARD)); setSelected(null); setIsPlayerTurn(true); setGameOver(false); setStatus(""); setCaptured({ w: [], b: [] }); setGameKey(k => k + 1); };
+  const restart = () => { if (aiTimeout.current) clearTimeout(aiTimeout.current); setBoard(cloneBoard(INIT_BOARD)); setSelected(null); setIsPlayerTurn(true); setGameOver(false); setAiThinking(false); setStatus(""); setCaptured({ w: [], b: [] }); setGameKey(k => k + 1); };
 
   return (
     <div className="w-full min-h-screen bg-[#050210] flex flex-col items-center" key={gameKey}>
       <div className="w-full px-3 py-3 flex items-center justify-between max-w-lg mx-auto">
         <button onClick={onBack} className="px-3 py-1.5 bg-white/10 rounded-lg text-white text-xs font-medium active:scale-95 transition-transform">Back</button>
-        <span className="text-white/60 text-xs">{status || (isPlayerTurn ? "Your turn (White)" : "AI thinking...")}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-white/60 text-xs">
+            {aiThinking ? (
+              <span className="flex items-center gap-1">
+                <span className="w-1.5 h-1.5 bg-[#00D9FF] rounded-full animate-pulse" />
+                AI thinking...
+              </span>
+            ) : status || (isPlayerTurn ? "Your turn (White)" : "")}
+          </span>
+          <GameSettings {...settings} compact />
+        </div>
       </div>
       <div className="flex gap-2 mb-2 px-3">
         <div className="text-xs text-white/40">Captured: <span className="text-lg">{captured.b.map(p => PIECE_CHARS[p] || "").join("")}</span></div>
@@ -247,13 +340,7 @@ export default function Chess({ onBack }: { onBack: () => void }) {
       <div className="flex gap-2 mt-2 px-3">
         <div className="text-xs text-white/40">Lost: <span className="text-lg">{captured.w.map(p => PIECE_CHARS[p] || "").join("")}</span></div>
       </div>
-      <GameOverModal
-        show={gameOver}
-        title={status}
-        isWin={isWin}
-        onRestart={restart}
-        onBack={onBack}
-      />
+      <GameOverModal show={gameOver} title={status} isWin={isWin} onRestart={restart} onBack={onBack} />
     </div>
   );
 }

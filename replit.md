@@ -105,20 +105,22 @@ X-Play — a Plato-style gaming platform with 14 mini-games, built with React + 
 - **Lobby**: OLED dark theme (#050210), compact grid tiles (3 cols mobile, 4 cols desktop), category filters (All, Board, Sport, Party, Puzzle, Arcade). "X-Play" branding with cyan accents. Global mute toggle in header (Volume2/VolumeX icons). Tap sounds on all buttons.
 - **Games** (14 total, matching user spec):
   - **Tic Tac Toe** (Board) — 3D X/O vs AI (minimax, 3 difficulty levels). Touch: tap cells.
-  - **Chess** (Board) — 2D chess with all rules, unicode pieces, AI opponent. Touch: tap to select/move.
-  - **Checkers** (Board) — 3D checkers vs AI, piece selection + move highlighting, king promotion. Touch: tap pieces/squares.
-  - **Connect 4** (Board) — 3D disc-drop vs AI. Touch: tap columns.
+  - **Chess** (Board) — 2D chess with all rules, unicode pieces, AI with alpha-beta pruning (piece-square tables, depth 1-3), 3 difficulty levels (Easy/Medium/Hard). Touch: tap to select/move.
+  - **Checkers** (Board) — 3D checkers vs AI with minimax (multi-jump + king positioning scoring, depth 1-5), 3 difficulty levels. Touch: tap pieces/squares.
+  - **Connect 4** (Board) — 3D disc-drop vs AI with minimax alpha-beta (window evaluation, depth 2-6), 3 difficulty levels. Touch: tap columns.
   - **Memory** (Party) — 3D card matching. Touch: tap cards.
   - **Trivia** (Party) — 10-question quiz, 15s timer, 20 questions pool, streak scoring.
   - **Bowling** (Sport) — aim slider + power bar, 10 frames, AI opponent scoring.
   - **Darts** (Sport) — 3D dartboard with crosshair, 5 rounds vs AI. Touch: aim + tap to throw.
-  - **Reversi** (Board) — 3D Othello vs AI, valid move highlighting, strategic AI.
+  - **Reversi** (Board) — 3D Othello vs AI with minimax (positional weighting matrix, mobility scoring, depth 1-5), proper pass handling, 3 difficulty levels.
   - **Minesweeper** (Puzzle) — classic minesweeper, 3 difficulty levels. Touch: tap to reveal, right-click to flag.
   - **Snake** (Arcade) — 3D snake with growing tail. Touch: DPad.
   - **Ludo** (Party) — 4-player (3 AI), dice rolling, token movement, captures.
   - **Würfelspiel** (Party) — dice roll-or-hold game, first to 100, AI opponent.
   - **Roulette** (Party) — spinning wheel, coin-based betting (red/black/numbers/dozens).
 - **Touch Controls** (`src/components/game/TouchControls.tsx`): VirtualJoystick, DPad, ActionButton — auto-detect touch devices.
+- **Game Settings** (`src/components/GameSettings.tsx`): Shared settings modal (gear icon) for per-game rules/difficulty. Used by Chess, Connect4, Checkers, Reversi. Supports select and toggle options with dark-themed UI.
+- **AI Lifecycle**: All AI games use `useRef` timeout tracking + `mountedRef` pattern to prevent race conditions and state updates after unmount/restart.
 - **Lazy Loading**: Each game is lazy-loaded via `React.lazy()` with `ErrorBoundary` for fast initial load.
 - **Sidebar Navigation** (`src/components/AppSidebar.tsx`): Slide-in sidebar with hamburger trigger. Sections: Home, Rankings, Profile, Settings, Premium.
 - **User System** (`src/stores/userStore.ts`): Guest access (auto-created), login/signup (localStorage-based), "stay logged in" toggle, premium badge, bonus code redemption (10 hardcoded codes).

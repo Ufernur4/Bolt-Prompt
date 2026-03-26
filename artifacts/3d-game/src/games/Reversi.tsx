@@ -1,13 +1,25 @@
-import { useRef, useState, useCallback, useMemo } from "react";
+import { useRef, useState, useCallback, useMemo, useEffect } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { SFX } from "@/lib/sounds";
 import GameOverModal from "@/components/GameOverModal";
+import GameSettings, { useGameSettings } from "@/components/GameSettings";
 
 type Cell = 0 | 1 | 2;
 type Board = Cell[][];
 const SIZE = 8;
 const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+
+const POSITION_WEIGHTS = [
+  [120, -20,  20,   5,   5,  20, -20, 120],
+  [-20, -40,  -5,  -5,  -5,  -5, -40, -20],
+  [ 20,  -5,  15,   3,   3,  15,  -5,  20],
+  [  5,  -5,   3,   3,   3,   3,  -5,   5],
+  [  5,  -5,   3,   3,   3,   3,  -5,   5],
+  [ 20,  -5,  15,   3,   3,  15,  -5,  20],
+  [-20, -40,  -5,  -5,  -5,  -5, -40, -20],
+  [120, -20,  20,   5,   5,  20, -20, 120],
+];
 
 function createBoard(): Board { const b: Board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0)); b[3][3] = 2; b[3][4] = 1; b[4][3] = 1; b[4][4] = 2; return b; }
 
@@ -34,14 +46,67 @@ function applyMove(board: Board, r: number, c: number, player: Cell, flips: [num
   const nb = board.map((row) => [...row]); nb[r][c] = player; for (const [fr, fc] of flips) nb[fr][fc] = player; return nb;
 }
 
-function getAIMove(board: Board): { r: number; c: number; flips: [number, number][] } | null {
+function evaluateBoard(board: Board): number {
+  let score = 0;
+  let p1 = 0, p2 = 0;
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    if (board[r][c] === 2) { score += POSITION_WEIGHTS[r][c]; p2++; }
+    else if (board[r][c] === 1) { score -= POSITION_WEIGHTS[r][c]; p1++; }
+  }
+  const m1 = getValidMoves(board, 1).length;
+  const m2 = getValidMoves(board, 2).length;
+  score += (m2 - m1) * 5;
+  if (p1 + p2 > 55) score += (p2 - p1) * 10;
+  return score;
+}
+
+function minimaxReversi(board: Board, depth: number, alpha: number, beta: number, isMax: boolean): number {
+  const player: Cell = isMax ? 2 : 1;
+  const moves = getValidMoves(board, player);
+  if (depth === 0 || (moves.length === 0 && getValidMoves(board, isMax ? 1 : 2).length === 0)) return evaluateBoard(board);
+  if (moves.length === 0) return minimaxReversi(board, depth - 1, alpha, beta, !isMax);
+
+  if (isMax) {
+    let maxEval = -Infinity;
+    for (const m of moves) {
+      const nb = applyMove(board, m.r, m.c, 2, m.flips);
+      const ev = minimaxReversi(nb, depth - 1, alpha, beta, false);
+      maxEval = Math.max(maxEval, ev);
+      alpha = Math.max(alpha, ev);
+      if (beta <= alpha) break;
+    }
+    return maxEval;
+  } else {
+    let minEval = Infinity;
+    for (const m of moves) {
+      const nb = applyMove(board, m.r, m.c, 1, m.flips);
+      const ev = minimaxReversi(nb, depth - 1, alpha, beta, true);
+      minEval = Math.min(minEval, ev);
+      beta = Math.min(beta, ev);
+      if (beta <= alpha) break;
+    }
+    return minEval;
+  }
+}
+
+function getAIMove(board: Board, difficulty: string): { r: number; c: number; flips: [number, number][] } | null {
   const moves = getValidMoves(board, 2);
   if (moves.length === 0) return null;
-  const corners = moves.filter((m) => (m.r === 0 || m.r === 7) && (m.c === 0 || m.c === 7));
-  if (corners.length > 0) return corners[0];
-  const edges = moves.filter((m) => m.r === 0 || m.r === 7 || m.c === 0 || m.c === 7);
-  if (edges.length > 0) return edges.sort((a, b) => b.flips.length - a.flips.length)[0];
-  return moves.sort((a, b) => b.flips.length - a.flips.length)[0];
+
+  const depth = difficulty === "easy" ? 1 : difficulty === "medium" ? 3 : 5;
+
+  if (difficulty === "easy" && Math.random() < 0.25) {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  let bestScore = -Infinity;
+  let bestMove = moves[0];
+  for (const m of moves) {
+    const nb = applyMove(board, m.r, m.c, 2, m.flips);
+    const score = minimaxReversi(nb, depth - 1, -Infinity, Infinity, false);
+    if (score > bestScore) { bestScore = score; bestMove = m; }
+  }
+  return bestMove;
 }
 
 function countPieces(board: Board): { p1: number; p2: number } { let p1 = 0, p2 = 0; for (const row of board) for (const cell of row) { if (cell === 1) p1++; if (cell === 2) p2++; } return { p1, p2 }; }
@@ -76,11 +141,49 @@ export default function Reversi({ onBack }: { onBack: () => void }) {
   const [isPlayerTurn, setIsPlayerTurn] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [gameKey, setGameKey] = useState(0);
+  const [aiThinking, setAiThinking] = useState(false);
+  const aiTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; if (aiTimeout.current) clearTimeout(aiTimeout.current); }; }, []);
+
+  const settingsData = useGameSettings([
+    { key: "difficulty", label: "AI Difficulty", type: "select", options: [
+      { value: "easy", label: "Easy" }, { value: "medium", label: "Medium" }, { value: "hard", label: "Hard" },
+    ], defaultValue: "medium" },
+  ]);
 
   const { p1, p2 } = countPieces(board);
   const playerMoves = useMemo(() => getValidMoves(board, 1), [board]);
   const validSet = new Set(playerMoves.map((m) => `${m.r}-${m.c}`));
   const checkEnd = useCallback((b: Board) => getValidMoves(b, 1).length === 0 && getValidMoves(b, 2).length === 0, []);
+
+  const runAITurns = useCallback((startBoard: Board, diff: string) => {
+    setIsPlayerTurn(false);
+    setAiThinking(true);
+    aiTimeout.current = setTimeout(() => {
+      if (!mountedRef.current) return;
+      let currentBoard = startBoard;
+      let safety = 0;
+      while (safety++ < 60) {
+        const aiMoves = getValidMoves(currentBoard, 2);
+        const playerCanMove = getValidMoves(currentBoard, 1).length > 0;
+        if (aiMoves.length === 0 && !playerCanMove) { setBoard(currentBoard); setGameOver(true); setAiThinking(false); return; }
+        if (aiMoves.length === 0) break;
+        const aiMove = getAIMove(currentBoard, diff);
+        if (!aiMove) break;
+        SFX.place();
+        currentBoard = applyMove(currentBoard, aiMove.r, aiMove.c, 2, aiMove.flips);
+        const playerCanMoveAfter = getValidMoves(currentBoard, 1).length > 0;
+        const aiCanMoveAfter = getValidMoves(currentBoard, 2).length > 0;
+        if (!playerCanMoveAfter && !aiCanMoveAfter) { setBoard(currentBoard); setGameOver(true); setAiThinking(false); return; }
+        if (playerCanMoveAfter) break;
+      }
+      if (!mountedRef.current) return;
+      setBoard(currentBoard);
+      setAiThinking(false);
+      setIsPlayerTurn(true);
+    }, 200);
+  }, []);
 
   const handleCellClick = useCallback((r: number, c: number) => {
     if (!isPlayerTurn || gameOver) return;
@@ -91,21 +194,10 @@ export default function Reversi({ onBack }: { onBack: () => void }) {
     const newBoard = applyMove(board, r, c, 1, move.flips);
     setBoard(newBoard);
     if (checkEnd(newBoard)) { setGameOver(true); return; }
-    setIsPlayerTurn(false);
-    setTimeout(() => {
-      let currentBoard = newBoard;
-      const aiMove = getAIMove(currentBoard);
-      if (aiMove) { SFX.place(); currentBoard = applyMove(currentBoard, aiMove.r, aiMove.c, 2, aiMove.flips); setBoard(currentBoard); }
-      if (checkEnd(currentBoard)) { setGameOver(true); return; }
-      if (getValidMoves(currentBoard, 1).length === 0) {
-        const ai2 = getAIMove(currentBoard);
-        if (ai2) { currentBoard = applyMove(currentBoard, ai2.r, ai2.c, 2, ai2.flips); setBoard(currentBoard); if (checkEnd(currentBoard)) { setGameOver(true); return; } }
-      }
-      setIsPlayerTurn(true);
-    }, 600);
-  }, [board, isPlayerTurn, gameOver, playerMoves, checkEnd]);
+    runAITurns(newBoard, settingsData.values.difficulty as string);
+  }, [board, isPlayerTurn, gameOver, playerMoves, checkEnd, settingsData.values.difficulty, runAITurns]);
 
-  const handleRestart = () => { setBoard(createBoard()); setIsPlayerTurn(true); setGameOver(false); setGameKey((k) => k + 1); };
+  const handleRestart = () => { if (aiTimeout.current) clearTimeout(aiTimeout.current); setBoard(createBoard()); setIsPlayerTurn(true); setGameOver(false); setAiThinking(false); setGameKey((k) => k + 1); };
   const winner = p1 > p2 ? "You" : p2 > p1 ? "AI" : "Draw";
 
   return (
@@ -114,9 +206,12 @@ export default function Reversi({ onBack }: { onBack: () => void }) {
         <button onClick={onBack} className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white hover:bg-white/20 transition-colors text-sm font-medium active:scale-95">Back</button>
         <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-emerald-400 text-sm font-medium">You: {p1}</div>
         <div className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-indigo-400 text-sm font-medium">AI: {p2}</div>
+        <GameSettings {...settingsData} compact />
       </div>
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-4 py-2 bg-white/10 backdrop-blur-md rounded-lg text-white/60 text-xs">
-        {isPlayerTurn ? `Your turn · ${playerMoves.length} moves available` : "AI thinking..."}
+        {aiThinking ? (
+          <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 bg-[#00D9FF] rounded-full animate-pulse" />AI thinking...</span>
+        ) : isPlayerTurn ? `Your turn · ${playerMoves.length} moves available` : ""}
       </div>
       <GameOverModal show={gameOver} title={winner === "You" ? "You Win!" : winner === "AI" ? "AI Wins!" : "Draw!"} isWin={winner === "You"} subtitle={`Final: ${p1} - ${p2}`} onRestart={handleRestart} onBack={onBack} />
       <Canvas key={gameKey} camera={{ position: [0, 8, 5], fov: 45 }}><Scene board={board} validMoves={isPlayerTurn ? validSet : new Set()} onCellClick={handleCellClick} /></Canvas>
