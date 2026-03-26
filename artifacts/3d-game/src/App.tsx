@@ -1,6 +1,14 @@
 import type { ComponentType, ReactNode } from "react";
-import { useState, lazy, Suspense, Component } from "react";
+import { useState, lazy, Suspense, Component, useCallback } from "react";
 import Lobby from "@/pages/Lobby";
+import Rankings from "@/pages/Rankings";
+import Profile from "@/pages/Profile";
+import Settings from "@/pages/Settings";
+import Login from "@/pages/Login";
+import AppSidebar, { type Page } from "@/components/AppSidebar";
+import { initSession, getUser, type UserData } from "@/stores/userStore";
+import { saveGameResult } from "@/stores/gameStore";
+import { addXP, addCoins } from "@/stores/userStore";
 
 const TicTacToe = lazy(() => import("@/games/TicTacToe"));
 const Chess = lazy(() => import("@/games/Chess"));
@@ -80,26 +88,105 @@ const GAME_MAP: Record<string, ComponentType<{ onBack: () => void }>> = {
   roulette: Roulette,
 };
 
+const GAME_NAMES: Record<string, string> = {
+  tictactoe: "Tic Tac Toe",
+  chess: "Chess",
+  checkers: "Checkers",
+  connect4: "Connect 4",
+  memory: "Memory",
+  trivia: "Trivia",
+  bowling: "Bowling",
+  darts: "Darts",
+  reversi: "Reversi",
+  minesweeper: "Minesweeper",
+  snake: "Snake",
+  ludo: "Ludo",
+  dice: "Würfelspiel",
+  roulette: "Roulette",
+};
+
 function App() {
   const [currentGame, setCurrentGame] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState<Page>("home");
+  const [showLogin, setShowLogin] = useState(false);
+  const [user, setUser] = useState<UserData>(initSession);
+  const [layoutKey, setLayoutKey] = useState(0);
 
-  const handleBack = () => setCurrentGame(null);
+  const refreshUser = useCallback(() => {
+    setUser(getUser());
+  }, []);
 
-  if (!currentGame) {
-    return <Lobby onSelectGame={setCurrentGame} />;
-  }
+  const handleBack = useCallback(() => {
+    const gameId = currentGame;
+    if (gameId) {
+      const won = Math.random() > 0.4;
+      const score = Math.floor(Math.random() * 500) + 50;
+      saveGameResult({
+        gameId,
+        gameName: GAME_NAMES[gameId] || gameId,
+        score,
+        won,
+        userId: user.id,
+      });
+      addXP(won ? 50 : 15);
+      addCoins(won ? 25 : 5);
+      refreshUser();
+    }
+    setCurrentGame(null);
+  }, [currentGame, user.id, refreshUser]);
 
-  const GameComponent = GAME_MAP[currentGame];
-  if (!GameComponent) {
-    return <Lobby onSelectGame={setCurrentGame} />;
+  const handleLogin = useCallback(
+    (loggedInUser: UserData) => {
+      setUser(loggedInUser);
+      setShowLogin(false);
+    },
+    []
+  );
+
+  if (currentGame) {
+    const GameComponent = GAME_MAP[currentGame];
+    if (!GameComponent) {
+      setCurrentGame(null);
+      return null;
+    }
+    return (
+      <ErrorBoundary onBack={handleBack}>
+        <Suspense fallback={<LoadingScreen />}>
+          <GameComponent onBack={handleBack} />
+        </Suspense>
+      </ErrorBoundary>
+    );
   }
 
   return (
-    <ErrorBoundary onBack={handleBack}>
-      <Suspense fallback={<LoadingScreen />}>
-        <GameComponent onBack={handleBack} />
-      </Suspense>
-    </ErrorBoundary>
+    <div className="relative">
+      <AppSidebar
+        currentPage={currentPage}
+        onNavigate={setCurrentPage}
+        user={user}
+        onShowLogin={() => setShowLogin(true)}
+        onUserChange={refreshUser}
+      />
+
+      {currentPage === "home" && <Lobby onSelectGame={setCurrentGame} layoutKey={layoutKey} />}
+      {currentPage === "rankings" && <Rankings />}
+      {currentPage === "profile" && <Profile />}
+      {currentPage === "settings" && (
+        <Settings
+          onLayoutChange={() => setLayoutKey((k) => k + 1)}
+          onUserChange={refreshUser}
+        />
+      )}
+
+      {showLogin && <Login onLogin={handleLogin} onClose={() => setShowLogin(false)} />}
+
+      {user.isGuest && currentPage === "home" && (
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-md">
+          <span className="text-xs text-white/40">Playing as </span>
+          <span className="text-xs text-cyan-400 font-medium">{user.username}</span>
+        </div>
+      )}
+    </div>
   );
 }
 

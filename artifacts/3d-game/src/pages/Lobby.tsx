@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   Grid3X3, Crown, Circle, Palette, Brain, Trophy, Crosshair, Disc,
   Bomb, Bug, Dice5, Target, Zap, Users,
 } from "lucide-react";
+import { getLayoutConfig, type LayoutConfig } from "@/stores/settingsStore";
 
 interface GameInfo {
   id: string;
@@ -31,8 +32,127 @@ const GAMES: GameInfo[] = [
 
 const CATEGORIES = ["All", "Board", "Sport", "Party", "Puzzle", "Arcade"];
 
-export default function Lobby({ onSelectGame }: { onSelectGame: (id: string) => void }) {
+interface LobbyProps {
+  onSelectGame: (id: string) => void;
+  layoutKey?: number;
+}
+
+function GameCardDefault({ game, onClick }: { game: GameInfo; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group flex flex-col items-center p-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-95 hover:bg-white/[0.06] hover:border-white/[0.12]">
+      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${game.color} flex items-center justify-center text-white mb-2 group-hover:scale-110 transition-transform shadow-lg`}>
+        {game.icon}
+      </div>
+      <span className="text-xs font-medium text-white/70 text-center leading-tight">{game.title}</span>
+    </button>
+  );
+}
+
+function GameCardCompact({ game, onClick }: { game: GameInfo; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group flex flex-col items-center p-2 rounded-xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-95 hover:bg-white/[0.06]">
+      <div className={`w-9 h-9 rounded-lg bg-gradient-to-br ${game.color} flex items-center justify-center text-white mb-1.5 group-hover:scale-110 transition-transform`}>
+        <div className="scale-75">{game.icon}</div>
+      </div>
+      <span className="text-[10px] font-medium text-white/60 text-center leading-tight truncate w-full">{game.title}</span>
+    </button>
+  );
+}
+
+function GameCardLarge({ game, onClick }: { game: GameInfo; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group flex items-center gap-4 p-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-[0.98] hover:bg-white/[0.06] hover:border-white/[0.12]">
+      <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${game.color} flex items-center justify-center text-white group-hover:scale-105 transition-transform shadow-lg flex-shrink-0`}>
+        {game.icon}
+      </div>
+      <div className="text-left">
+        <span className="text-sm font-semibold text-white/80">{game.title}</span>
+        <div className="text-xs text-white/30 mt-0.5">{game.category}</div>
+      </div>
+    </button>
+  );
+}
+
+function GameCardList({ game, onClick }: { game: GameInfo; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group flex items-center gap-3 p-3 rounded-xl border border-white/[0.04] bg-white/[0.02] transition-all active:scale-[0.99] hover:bg-white/[0.06] w-full">
+      <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${game.color} flex items-center justify-center text-white flex-shrink-0`}>
+        <div className="scale-75">{game.icon}</div>
+      </div>
+      <span className="text-sm font-medium text-white/70 flex-1 text-left">{game.title}</span>
+      <span className="text-xs text-white/20 px-2 py-0.5 rounded-full bg-white/5">{game.category}</span>
+    </button>
+  );
+}
+
+function GameCardIcon({ game, onClick }: { game: GameInfo; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group flex items-center justify-center p-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-90 hover:bg-white/[0.06]" title={game.title}>
+      <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${game.color} flex items-center justify-center text-white group-hover:scale-110 transition-transform`}>
+        <div className="scale-75">{game.icon}</div>
+      </div>
+    </button>
+  );
+}
+
+function GameCardMinimal({ game, onClick }: { game: GameInfo; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group flex flex-col items-center p-3 rounded-xl transition-all active:scale-95 hover:bg-white/[0.04]">
+      <div className={`w-11 h-11 rounded-full bg-gradient-to-br ${game.color} flex items-center justify-center text-white mb-2 group-hover:scale-110 transition-transform`}>
+        <div className="scale-75">{game.icon}</div>
+      </div>
+      <span className="text-xs font-medium text-white/60">{game.title}</span>
+    </button>
+  );
+}
+
+function GameCardDetailed({ game, onClick }: { game: GameInfo; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group flex flex-col p-3.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-[0.98] hover:bg-white/[0.06] hover:border-white/[0.12]">
+      <div className="flex items-center gap-3 mb-2">
+        <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${game.color} flex items-center justify-center text-white flex-shrink-0`}>
+          <div className="scale-75">{game.icon}</div>
+        </div>
+        <div className="text-left">
+          <span className="text-sm font-medium text-white/80">{game.title}</span>
+          <div className="text-[10px] text-white/30">{game.category}</div>
+        </div>
+      </div>
+      <div className="text-[10px] text-white/20">Tap to play</div>
+    </button>
+  );
+}
+
+function GameCardCozy({ game, onClick }: { game: GameInfo; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group flex flex-col items-center p-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-95 hover:bg-white/[0.06] hover:border-white/[0.12]">
+      <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${game.color} flex items-center justify-center text-white mb-3 group-hover:scale-110 transition-transform shadow-lg`}>
+        {game.icon}
+      </div>
+      <span className="text-sm font-medium text-white/70 text-center">{game.title}</span>
+      <span className="text-[10px] text-white/30 mt-0.5">{game.category}</span>
+    </button>
+  );
+}
+
+function renderGameCard(game: GameInfo, layout: LayoutConfig, onClick: () => void) {
+  const cardComponents: Record<string, typeof GameCardDefault> = {
+    default: GameCardDefault,
+    compact: GameCardCompact,
+    large: GameCardLarge,
+    list: GameCardList,
+    icon: GameCardIcon,
+    minimal: GameCardMinimal,
+    detailed: GameCardDetailed,
+    cozy: GameCardCozy,
+  };
+  const Card = cardComponents[layout.cardStyle] || GameCardDefault;
+  return <Card key={game.id} game={game} onClick={onClick} />;
+}
+
+export default function Lobby({ onSelectGame, layoutKey }: LobbyProps) {
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const layout = useMemo(() => getLayoutConfig(), [layoutKey]);
 
   const filteredGames = selectedCategory === "All" ? GAMES : GAMES.filter((g) => g.category === selectedCategory);
 
@@ -40,7 +160,7 @@ export default function Lobby({ onSelectGame }: { onSelectGame: (id: string) => 
     <div className="min-h-screen bg-[#0a0520]">
       <header className="border-b border-white/5 sticky top-0 z-20 bg-[#0a0520]/90 backdrop-blur-md">
         <div className="max-w-lg mx-auto px-3 py-2.5 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pl-10">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center">
               <Zap className="w-4 h-4 text-white" />
             </div>
@@ -76,19 +196,8 @@ export default function Lobby({ onSelectGame }: { onSelectGame: (id: string) => 
           ))}
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-          {filteredGames.map((game) => (
-            <button
-              key={game.id}
-              onClick={() => onSelectGame(game.id)}
-              className="group flex flex-col items-center p-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] transition-all active:scale-95 hover:bg-white/[0.06] hover:border-white/[0.12]"
-            >
-              <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${game.color} flex items-center justify-center text-white mb-2 group-hover:scale-110 transition-transform shadow-lg`}>
-                {game.icon}
-              </div>
-              <span className="text-xs font-medium text-white/70 text-center leading-tight">{game.title}</span>
-            </button>
-          ))}
+        <div className={`grid ${layout.gridCols} gap-2.5`}>
+          {filteredGames.map((game) => renderGameCard(game, layout, () => onSelectGame(game.id)))}
         </div>
       </main>
     </div>

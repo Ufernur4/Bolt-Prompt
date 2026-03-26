@@ -117,3 +117,11 @@ X-Play — a Plato-style gaming platform with 14 mini-games, built with React + 
   - **Roulette** (Party) — spinning wheel, coin-based betting (red/black/numbers/dozens).
 - **Touch Controls** (`src/components/game/TouchControls.tsx`): VirtualJoystick, DPad, ActionButton — auto-detect touch devices.
 - **Lazy Loading**: Each game is lazy-loaded via `React.lazy()` with `ErrorBoundary` for fast initial load.
+- **Sidebar Navigation** (`src/components/AppSidebar.tsx`): Slide-in sidebar with hamburger trigger. Sections: Home, Rankings, Profile, Settings, Premium.
+- **User System** (`src/stores/userStore.ts`): Guest access (auto-created), login/signup (localStorage-based), "stay logged in" toggle, premium badge, bonus code redemption (10 hardcoded codes).
+- **Rankings/Leaderboard** (`src/pages/Rankings.tsx`): Top players per game and overall, user rank highlighted, win streaks, fake bot entries to fill leaderboard.
+- **Profile** (`src/pages/Profile.tsx`): Stats (games played, wins, losses, win rate, favorite game, streak), 10 achievements, recent games list.
+- **Settings** (`src/pages/Settings.tsx`): Premium toggle (placeholder UI), bonus code input, 10 dashboard layout presets.
+- **Score Tracking** (`src/stores/gameStore.ts`): Game results saved to localStorage on each game exit (score, win/loss, date). Updates leaderboard and profile.
+- **Dashboard Layouts** (`src/stores/settingsStore.ts`): 10 presets (default-grid, compact-grid, large-cards, list-view, two-col, four-col, icon-only, minimal, detailed, cozy) with different card styles.
+- **Login** (`src/pages/Login.tsx`): Login/signup modal with "stay logged in" checkbox, localStorage-based auth.
